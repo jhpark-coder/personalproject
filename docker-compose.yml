@@ -4,6 +4,7 @@ services:
       context: .
       dockerfile: infra/nginx/Dockerfile
     container_name: fitmate_nginx
+    restart: unless-stopped
     ports:
       - "80:80"
     depends_on:
@@ -20,6 +21,7 @@ services:
         - fitmate-backend:latest
     image: fitmate-backend:latest
     container_name: fitmate_backend
+    restart: unless-stopped
     env_file:
       - ./.env
     environment:
@@ -27,8 +29,10 @@ services:
       - SPRING_DATA_REDIS_HOST=redis
       - SPRING_DATA_REDIS_PORT=6379
     depends_on:
-      - mysql
-      - redis
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - fitmate-network
 
@@ -40,6 +44,7 @@ services:
         - fitmate-communication:latest
     image: fitmate-communication:latest
     container_name: fitmate_communication_server
+    restart: unless-stopped
     env_file:
       - ./.env
     environment:
@@ -48,16 +53,19 @@ services:
       - REDIS_HOST=redis
       - REDIS_PORT=6379
     ports:
-      - "4000:3000"
+      - "127.0.0.1:4000:3000"
     depends_on:
-      - mongo
-      - redis
+      mongo:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - fitmate-network
 
   mysql:
     image: mysql:8.0
     container_name: fitmate-mysql
+    restart: unless-stopped
     environment:
       MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
       MYSQL_DATABASE: ${MYSQL_DATABASE}
@@ -68,27 +76,45 @@ services:
     volumes:
       - mysql_data:/var/lib/mysql
       - ./apps/backend/src/main/resources:/seed:ro
-    command: --default-authentication-plugin=mysql_native_password
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
     networks:
       - fitmate-network
 
   mongo:
     image: mongo:7
     container_name: fitmate-mongo
+    restart: unless-stopped
     ports:
       - "127.0.0.1:27017:27017"
     volumes:
       - mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
     networks:
       - fitmate-network
 
   redis:
     image: redis:7-alpine
     container_name: fitmate-redis
+    restart: unless-stopped
     ports:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
     networks:
       - fitmate-network
 

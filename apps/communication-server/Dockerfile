@@ -25,7 +25,9 @@ COPY --from=builder /usr/src/app/package*.json ./
 RUN npm ci --omit=dev --legacy-peer-deps
 
 # 빌드 결과물만 복사
-COPY --from=builder /usr/src/app/dist ./dist
+COPY --from=builder --chown=node:node /usr/src/app/dist ./dist
+
+USER node
 
 EXPOSE 3000
 CMD ["node", "dist/main"] 
