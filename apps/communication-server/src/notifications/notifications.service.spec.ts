@@ -70,7 +70,9 @@ describe('NotificationsService', () => {
 
       mockNotificationModel.find = jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockNotifications),
+          limit: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(mockNotifications),
+          }),
         }),
       });
 

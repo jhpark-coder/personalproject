@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   NotFoundException,
@@ -73,7 +74,7 @@ export class NotificationsController {
     if (
       !this.jwtAuthService.canAccessUser(identity, notification.targetUserId)
     ) {
-      this.jwtAuthService.requireAdmin(authorization, cookie);
+      throw new ForbiddenException('Cannot access another user');
     }
 
     await this.notificationsService.markAsRead(id);

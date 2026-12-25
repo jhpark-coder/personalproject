@@ -8,13 +8,17 @@ const defaultCorsOrigins = [
   'http://localhost:4000',
 ];
 
-const configuredCorsOrigins = [
-  ...(process.env.CORS_ORIGINS || '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-  process.env.FRONTEND_URL,
-].filter((origin): origin is string => Boolean(origin) && origin !== '*');
+export function resolveCorsOrigins(): string[] {
+  const configured = [
+    ...(process.env.CORS_ORIGINS || '')
+      .split(',')
+      .map((origin) => origin.trim())
+      .filter(Boolean),
+    process.env.FRONTEND_URL,
+  ].filter((origin): origin is string => Boolean(origin) && origin !== '*');
+
+  return configured.length > 0 ? configured : defaultCorsOrigins;
+}
 
 export default registerAs('app', () => ({
   name: 'communication-server',
@@ -26,10 +30,7 @@ export default registerAs('app', () => ({
   },
 
   cors: {
-    origins:
-      configuredCorsOrigins.length > 0
-        ? configuredCorsOrigins
-        : defaultCorsOrigins,
+    origins: resolveCorsOrigins(),
     credentials: true,
   },
 

@@ -14,28 +14,21 @@ import { ChatMessageDto, ChatUserDto } from '../chat/dto/chat-message.dto';
 import { ChatService } from '../chat/chat.service';
 import { Notification } from '../shared/schemas/notification.schema';
 import { AuthIdentity, JwtAuthService } from '../shared/auth/jwt-auth.service';
-
-const defaultSocketCorsOrigins = [
-  'http://localhost:8080',
-  'http://localhost:5173',
-  'https://localhost:5173',
-  'http://localhost:4000',
-];
-
-const socketCorsOrigins = [
-  ...(process.env.CORS_ORIGINS || '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
-  process.env.FRONTEND_URL,
-].filter((origin): origin is string => Boolean(origin) && origin !== '*');
+import { resolveCorsOrigins } from '../shared/config/app.config';
 
 @WebSocketGateway({
   cors: {
-    origin:
-      socketCorsOrigins.length > 0
-        ? socketCorsOrigins
-        : defaultSocketCorsOrigins,
+    origin: (
+      origin: string | undefined,
+      callback: (err: Error | null, allow?: boolean) => void,
+    ) => {
+      if (!origin) {
+        callback(null, true);
+        return;
+      }
+      const allowedOrigins = resolveCorsOrigins();
+      callback(null, allowedOrigins.includes(origin));
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'X-XSRF-TOKEN'],
@@ -81,11 +74,25 @@ export class CommunicationGateway
     }
   }
 
+  private emitAdminOfflineIfNoneLeft(excludeSocketId?: string) {
+    const adminRoom = this.server?.sockets?.adapter?.rooms?.get('admin');
+    if (!adminRoom) {
+      this.server.emit('adminOffline');
+      return;
+    }
+    const remainingAdmins = [...adminRoom].filter(
+      (socketId) => socketId !== excludeSocketId,
+    );
+    if (remainingAdmins.length === 0) {
+      this.server.emit('adminOffline');
+    }
+  }
+
   handleDisconnect(client: Socket) {
     const identity = this.getSocketIdentity(client);
 
     if (this.jwtAuthService.isAdmin(identity)) {
-      this.server.emit('adminOffline');
+      this.emitAdminOfflineIfNoneLeft(client.id);
     }
 
     const disconnectedUser = this.chatService.removeOnlineUserBySocketId(
@@ -112,7 +119,9 @@ export class CommunicationGateway
     }
 
     if (this.jwtAuthService.isAdmin(identity)) {
-      this.logger.log(`Admin joinChat attempt blocked: ${data.sender}`);
+      this.logger.log(
+        `Admin joinChat attempt blocked: ${data?.sender || identity.userId}`,
+      );
       return {
         status: 'blocked',
         message: '관리자는 일반 사용자로 입장할 수 없습니다.',
@@ -147,7 +156,9 @@ export class CommunicationGateway
     }
 
     client.join('admin');
-    this.logger.log(`Admin ${data.sender} joined admin room.`);
+    this.logger.log(
+      `Admin ${data?.sender || identity?.userId} joined admin room.`,
+    );
     this.server.emit('adminOnline');
 
     const onlineUsers = this.chatService.getOnlineUsers();
@@ -167,7 +178,7 @@ export class CommunicationGateway
     }
 
     client.leave('admin');
-    this.server.emit('adminOffline');
+    this.emitAdminOfflineIfNoneLeft(client.id);
     return { status: 'left', role: 'admin' };
   }
 
@@ -179,6 +190,16 @@ export class CommunicationGateway
     const identity = this.getSocketIdentity(client);
     if (!identity) {
       return { status: 'unauthorized', message: '인증이 필요합니다.' };
+    }
+
+    if (!data || typeof data.content !== 'string' || !data.content.trim()) {
+      return { status: 'invalid', message: '메시지 내용이 필요합니다.' };
+    }
+    if (data.content.length > 4000) {
+      return {
+        status: 'invalid',
+        message: '메시지는 4000자를 초과할 수 없습니다.',
+      };
     }
 
     const isAdmin = this.jwtAuthService.isAdmin(identity);
@@ -212,7 +233,7 @@ export class CommunicationGateway
 
   @SubscribeMessage('getHistory')
   async handleGetHistory(
-    @MessageBody() data: { userId: string },
+    @MessageBody() data: { userId?: string },
     @ConnectedSocket() client: Socket,
   ) {
     const identity = this.getSocketIdentity(client);
@@ -221,15 +242,21 @@ export class CommunicationGateway
       return;
     }
 
-    if (!this.canAccessChatUser(identity, data.userId)) {
+    const requestedUserId = data?.userId;
+    if (!requestedUserId) {
+      client.emit('error', { message: '사용자 ID가 필요합니다.' });
+      return;
+    }
+
+    if (!this.canAccessChatUser(identity, requestedUserId)) {
       client.emit('error', {
         message: '다른 사용자의 채팅 내역을 볼 수 없습니다.',
       });
       return;
     }
 
-    const history = await this.chatService.getChatHistory(data.userId);
-    client.emit('chatHistory', { userId: data.userId, history });
+    const history = await this.chatService.getChatHistory(requestedUserId);
+    client.emit('chatHistory', { userId: requestedUserId, history });
   }
 
   @SubscribeMessage('getAllChatUsers')
@@ -246,12 +273,17 @@ export class CommunicationGateway
 
   @SubscribeMessage('getUserLastMessage')
   async handleGetUserLastMessage(
-    @MessageBody() data: { userId: string },
+    @MessageBody() data: { userId?: string },
     @ConnectedSocket() client: Socket,
   ) {
     const identity = this.getSocketIdentity(client);
     if (!this.jwtAuthService.isAdmin(identity)) {
       client.emit('error', { message: '관리자 권한이 필요합니다.' });
+      return;
+    }
+
+    if (!data?.userId) {
+      client.emit('error', { message: '사용자 ID가 필요합니다.' });
       return;
     }
 
@@ -261,12 +293,24 @@ export class CommunicationGateway
 
   @SubscribeMessage('getOnlineUsers')
   async handleGetOnlineUsers(@ConnectedSocket() client: Socket) {
+    const identity = this.getSocketIdentity(client);
+    if (!this.jwtAuthService.isAdmin(identity)) {
+      client.emit('error', { message: '관리자 권한이 필요합니다.' });
+      return;
+    }
+
     const onlineUsers = this.chatService.getOnlineUsers();
     client.emit('onlineUsers', onlineUsers);
   }
 
   @SubscribeMessage('checkAdminStatus')
   async handleCheckAdminStatus(@ConnectedSocket() client: Socket) {
+    const identity = this.getSocketIdentity(client);
+    if (!identity) {
+      client.emit('error', { message: '인증이 필요합니다.' });
+      return;
+    }
+
     const adminRoom = this.server.sockets.adapter.rooms.get('admin');
     const hasAdminOnline = adminRoom && adminRoom.size > 0;
 
@@ -279,7 +323,7 @@ export class CommunicationGateway
 
   @SubscribeMessage('subscribe')
   async handleSubscribe(
-    @MessageBody() data: { userId: string },
+    @MessageBody() data: { userId?: string },
     @ConnectedSocket() client: Socket,
   ) {
     const identity = this.getSocketIdentity(client);
@@ -288,9 +332,10 @@ export class CommunicationGateway
       return;
     }
 
-    const targetUserId = this.jwtAuthService.isAdmin(identity)
-      ? data.userId
-      : identity.userId;
+    const targetUserId =
+      this.jwtAuthService.isAdmin(identity) && data?.userId
+        ? data.userId
+        : identity.userId;
     client.join(String(targetUserId));
   }
 

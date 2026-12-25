@@ -1,11 +1,25 @@
 import { Injectable } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
-import { Model } from 'mongoose';
+import { Model, Types } from 'mongoose';
 import {
   Notification,
   NotificationDocument,
 } from '../shared/schemas/notification.schema';
 import { CreateNotificationDto } from './dto/create-notification.dto';
+
+function sanitizeLink(link?: string): string | undefined {
+  if (!link || typeof link !== 'string') return undefined;
+  const trimmed = link.trim();
+  if (!trimmed) return undefined;
+  if (
+    trimmed.startsWith('/') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://')
+  ) {
+    return trimmed;
+  }
+  return undefined;
+}
 
 @Injectable()
 export class NotificationsService {
@@ -18,12 +32,21 @@ export class NotificationsService {
   async createNotification(
     createNotificationDto: CreateNotificationDto,
   ): Promise<Notification> {
-    const notification = new this.notificationModel({
-      ...createNotificationDto,
+    const safeLink = sanitizeLink(createNotificationDto.link);
+    const payload: Record<string, unknown> = {
+      senderUserId: createNotificationDto.senderUserId,
+      targetUserId: createNotificationDto.targetUserId,
+      message: createNotificationDto.message,
+      type: createNotificationDto.type,
+      category: createNotificationDto.category,
       isRead: false,
       createdAt: new Date(),
-    });
+    };
+    if (safeLink) {
+      payload.link = safeLink;
+    }
 
+    const notification = new this.notificationModel(payload);
     return await notification.save();
   }
 
@@ -32,10 +55,14 @@ export class NotificationsService {
     return this.notificationModel
       .find({ targetUserId: userId })
       .sort({ createdAt: -1 })
+      .limit(100)
       .exec();
   }
 
   async getNotification(notificationId: string): Promise<Notification | null> {
+    if (!Types.ObjectId.isValid(notificationId)) {
+      return null;
+    }
     return this.notificationModel.findById(notificationId).exec();
   }
 

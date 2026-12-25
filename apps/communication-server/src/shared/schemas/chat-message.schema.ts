@@ -24,3 +24,5 @@ export class ChatMessage {
 }
 
 export const ChatMessageSchema = SchemaFactory.createForClass(ChatMessage);
+ChatMessageSchema.index({ sender: 1, timestamp: -1 });
+ChatMessageSchema.index({ recipient: 1, timestamp: -1 });
