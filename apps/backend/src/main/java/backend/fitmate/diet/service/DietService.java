@@ -119,6 +119,7 @@ public class DietService {
         List<DietEntryResponse> entries = dietEntryRepository
             .findByUserIdAndEatenAtBetweenOrderByEatenAtAscCreatedAtAsc(userId, start, end)
             .stream()
+            .filter(entry -> entry.getEatenAt() != null && entry.getEatenAt().isBefore(end))
             .map(this::toEntryResponse)
             .toList();
 
@@ -172,13 +173,17 @@ public class DietService {
     private DietEntryRequest mergeRequest(DietEntry existing, DietEntryRequest request) {
         Long existingFoodId = existing.getFoodItem() != null ? existing.getFoodItem().getId() : null;
 
+        Double mergedServingGrams = request.servingGrams() != null
+            ? request.servingGrams()
+            : (request.servingMultiplier() != null ? null : existing.getServingGrams());
+
         return new DietEntryRequest(
             request.foodItemId() != null ? request.foodItemId() : existingFoodId,
             firstText(request.foodName(), existing.getFoodName()),
             request.mealType() != null ? request.mealType() : existing.getMealType(),
             request.eatenAt() != null ? request.eatenAt() : existing.getEatenAt(),
             request.servingMultiplier() != null ? request.servingMultiplier() : existing.getServingMultiplier(),
-            request.servingGrams() != null ? request.servingGrams() : existing.getServingGrams(),
+            mergedServingGrams,
             request.calories() != null ? request.calories() : existing.getCalories(),
             request.protein() != null ? request.protein() : existing.getProtein(),
             request.carbs() != null ? request.carbs() : existing.getCarbs(),

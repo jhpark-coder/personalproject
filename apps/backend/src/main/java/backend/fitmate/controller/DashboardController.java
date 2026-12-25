@@ -120,37 +120,10 @@ public class DashboardController {
             Object[] weeklyComparison = weeklyComparisonList.get(0);
             log.trace("createWorkoutStats weeklyComparison={}", Arrays.toString(weeklyComparison));
             if (weeklyComparison != null && weeklyComparison.length >= 4) {
-                if (weeklyComparison[0] != null) {
-                    try {
-                        thisWeekDuration = ((BigDecimal) weeklyComparison[0]).intValueExact();
-                    } catch (ArithmeticException e) {
-                        thisWeekDuration = Integer.MAX_VALUE;
-                    }
-                }
-
-                if (weeklyComparison[1] != null) {
-                    try {
-                        lastWeekDuration = ((BigDecimal) weeklyComparison[1]).intValueExact();
-                    } catch (ArithmeticException e) {
-                        lastWeekDuration = Integer.MAX_VALUE;
-                    }
-                }
-
-                if (weeklyComparison[2] != null) {
-                    try {
-                        thisWeekCalories = ((BigDecimal) weeklyComparison[2]).intValueExact();
-                    } catch (ArithmeticException e) {
-                        thisWeekCalories = Integer.MAX_VALUE;
-                    }
-                }
-
-                if (weeklyComparison[3] != null) {
-                    try {
-                        lastWeekCalories = ((BigDecimal) weeklyComparison[3]).intValueExact();
-                    } catch (ArithmeticException e) {
-                        lastWeekCalories = Integer.MAX_VALUE;
-                    }
-                }
+                thisWeekDuration = toSafeInt(weeklyComparison[0]);
+                lastWeekDuration = toSafeInt(weeklyComparison[1]);
+                thisWeekCalories = toSafeInt(weeklyComparison[2]);
+                lastWeekCalories = toSafeInt(weeklyComparison[3]);
 
                 log.trace("createWorkoutStats totals: thisWeekDuration={}, lastWeekDuration={}, thisWeekCalories={}, lastWeekCalories={}",
                         thisWeekDuration, lastWeekDuration, thisWeekCalories, lastWeekCalories);
@@ -161,7 +134,7 @@ public class DashboardController {
         String timeStr = formatDuration(thisWeekDuration);
         String comparisonStr = formatComparison(thisWeekDuration, lastWeekDuration);
         String caloriesStr = formatCalories(thisWeekCalories);
-        String caloriesComparisonStr = formatComparison(thisWeekCalories, lastWeekCalories);
+        String caloriesComparisonStr = formatCaloriesComparison(thisWeekCalories, lastWeekCalories);
         
         // 차트 데이터 생성
         List<Map<String, Object>> chartData = createChartData(weeklyStats);
@@ -199,6 +172,31 @@ public class DashboardController {
         
         String timeStr = formatDuration(Math.abs(difference));
         return difference > 0 ? "+" + timeStr : "-" + timeStr;
+    }
+
+    private int toSafeInt(Object value) {
+        if (value == null) return 0;
+        if (value instanceof BigDecimal bd) {
+            try {
+                return bd.intValueExact();
+            } catch (ArithmeticException e) {
+                return Integer.MAX_VALUE;
+            }
+        }
+        if (value instanceof Number num) {
+            long longVal = Math.round(num.doubleValue());
+            if (longVal > Integer.MAX_VALUE) return Integer.MAX_VALUE;
+            if (longVal < Integer.MIN_VALUE) return Integer.MIN_VALUE;
+            return (int) longVal;
+        }
+        return 0;
+    }
+
+    private String formatCaloriesComparison(int thisWeek, int lastWeek) {
+        int difference = thisWeek - lastWeek;
+        if (difference == 0) return "변화 없음";
+        String calorieStr = formatCalories(Math.abs(difference));
+        return difference > 0 ? "+" + calorieStr : "-" + calorieStr;
     }
 
     private String formatCalories(int calories) {

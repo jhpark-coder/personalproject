@@ -789,26 +789,40 @@ public class ExerciseService {
         // 전체 개수
         int totalElements = allExercises.size();
         
-        // 페이지네이션 적용
-        int startIndex = page * size;
-        int endIndex = Math.min(startIndex + size, totalElements);
-        
+        // 페이지네이션 파라미터 방어 및 적용
+        int safePage = Math.max(0, page);
+        int safeSize = size <= 0 ? 20 : Math.min(size, 100);
+        int startIndex = safePage * safeSize;
+        int endIndex = Math.min(startIndex + safeSize, totalElements);
+
         List<Exercise> pagedExercises;
         if (startIndex >= totalElements) {
             pagedExercises = List.of();
         } else {
-            pagedExercises = allExercises.subList(startIndex, endIndex);
+            pagedExercises = new ArrayList<>(allExercises.subList(startIndex, endIndex));
+            // open-in-view=false 환경에서 JSON 직렬화 시 LazyInitializationException 방지
+            for (Exercise exercise : pagedExercises) {
+                if (exercise.getEquipment() != null) {
+                    exercise.getEquipment().size();
+                }
+                if (exercise.getMuscles() != null) {
+                    exercise.getMuscles().size();
+                }
+                if (exercise.getMusclesSecondary() != null) {
+                    exercise.getMusclesSecondary().size();
+                }
+            }
         }
-        
+
         // 응답 데이터 구성
         Map<String, Object> result = Map.of(
             "content", pagedExercises,
             "totalElements", totalElements,
-            "totalPages", (int) Math.ceil((double) totalElements / size),
-            "currentPage", page,
-            "size", size,
+            "totalPages", (int) Math.ceil((double) totalElements / safeSize),
+            "currentPage", safePage,
+            "size", safeSize,
             "hasNext", endIndex < totalElements,
-            "hasPrevious", page > 0
+            "hasPrevious", safePage > 0
         );
         
         return result;

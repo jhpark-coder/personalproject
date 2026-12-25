@@ -36,6 +36,7 @@ import com.google.api.services.calendar.model.EventAttendee;
 import com.google.api.services.calendar.model.EventDateTime;
 import com.google.api.services.calendar.model.Events;
 
+import backend.fitmate.config.JwtCookieService;
 import backend.fitmate.config.JwtTokenProvider;
 import backend.fitmate.user.entity.User;
 import backend.fitmate.user.service.UserService;
@@ -66,6 +67,9 @@ public class CalendarService {
     @Autowired
     private JwtTokenProvider jwtTokenProvider;
 
+    @Autowired(required = false)
+    private JwtCookieService jwtCookieService;
+
     @Autowired
     private RedisTemplate<String, Object> redisTemplate;
 
@@ -73,30 +77,10 @@ public class CalendarService {
         this.clientService = clientService;
     }
 
-    private User getUserWithRetry(Long userId, int maxRetries, int delayMs) {
-        for (int i = 0; i < maxRetries; i++) {
-            User user = userService.findByIdWithRefresh(userId).orElse(null);
-
-            if (user != null && user.getGoogleOAuthId() != null) {
-                log.debug("Calendar user lookup succeeded: userId={}, attempt={}", userId, i + 1);
-                return user;
-            }
-
-            if (i < maxRetries - 1) {
-                int currentDelay = delayMs + (i * 250);
-                log.debug("Calendar user missing Google link; retrying: userId={}, attempt={}/{}", userId, i + 1, maxRetries);
-                try {
-                    Thread.sleep(currentDelay);
-                } catch (InterruptedException e) {
-                    Thread.currentThread().interrupt();
-                    break;
-                }
-            }
-        }
-
-        User finalUser = userService.findByIdWithRefresh(userId).orElse(null);
-        log.debug("Calendar user final lookup completed: userId={}, linked={}", userId, finalUser != null && finalUser.getGoogleOAuthId() != null);
-        return finalUser;
+    private User findCalendarUser(Long userId) {
+        User user = userService.findByIdWithRefresh(userId).orElse(null);
+        log.debug("Calendar user lookup completed: userId={}, linked={}", userId, user != null && user.getGoogleOAuthId() != null);
+        return user;
     }
 
     public void saveGoogleTokenToRedis(String googleOAuthId, String accessToken, String refreshToken) {
@@ -160,9 +144,9 @@ public class CalendarService {
         try {
             String jwt = extractJwtFromRequest();
 
-            if (jwt != null && jwtTokenProvider.validateToken(jwt)) {
+            if (jwt != null && jwtTokenProvider.validateToken(jwt) && jwtTokenProvider.isAccessToken(jwt)) {
                 String userId = jwtTokenProvider.getUserIdFromToken(jwt);
-                User user = getUserWithRetry(Long.parseLong(userId), 5, 500);
+                User user = findCalendarUser(Long.parseLong(userId));
 
                 if (user != null && user.getGoogleOAuthId() != null) {
                     Map<String, String> tokenData = getGoogleTokenFromRedis(user.getGoogleOAuthId());
@@ -199,7 +183,13 @@ public class CalendarService {
         HttpServletRequest request = attributes.getRequest();
         String authorizationHeader = request.getHeader("Authorization");
         if (authorizationHeader != null && authorizationHeader.startsWith("Bearer ")) {
-            return authorizationHeader.substring(7);
+            String bearer = authorizationHeader.substring(7).trim();
+            if (!bearer.isBlank() && !"null".equalsIgnoreCase(bearer) && !"undefined".equalsIgnoreCase(bearer)) {
+                return bearer;
+            }
+        }
+        if (jwtCookieService != null) {
+            return jwtCookieService.resolveToken(request).orElse(null);
         }
         return null;
     }

@@ -83,18 +83,36 @@ public class FoodPhotoAnalysisService {
             throw new IllegalArgumentException("Image file is too large.");
         }
         String contentType = image.getContentType();
-        if (contentType != null && !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) {
+        if (contentType == null || !contentType.toLowerCase(Locale.ROOT).startsWith("image/")) {
             throw new IllegalArgumentException("Only image files can be analyzed.");
         }
     }
 
     private BufferedImage readImage(MultipartFile image) {
-        try {
-            BufferedImage bufferedImage = ImageIO.read(image.getInputStream());
-            if (bufferedImage == null) {
+        try (javax.imageio.stream.ImageInputStream iis = ImageIO.createImageInputStream(image.getInputStream())) {
+            if (iis == null) {
                 throw new IllegalArgumentException("Image format is not supported.");
             }
-            return bufferedImage;
+            java.util.Iterator<javax.imageio.ImageReader> readers = ImageIO.getImageReaders(iis);
+            if (!readers.hasNext()) {
+                throw new IllegalArgumentException("Image format is not supported.");
+            }
+            javax.imageio.ImageReader reader = readers.next();
+            try {
+                reader.setInput(iis, true, true);
+                int width = reader.getWidth(0);
+                int height = reader.getHeight(0);
+                if (width <= 0 || height <= 0 || width > 4096 || height > 4096 || (long) width * height > 16_777_216L) {
+                    throw new IllegalArgumentException("Image dimensions exceed allowed limits.");
+                }
+                BufferedImage bufferedImage = reader.read(0);
+                if (bufferedImage == null) {
+                    throw new IllegalArgumentException("Image format is not supported.");
+                }
+                return bufferedImage;
+            } finally {
+                reader.dispose();
+            }
         } catch (IOException ex) {
             throw new IllegalArgumentException("Image file could not be read.", ex);
         }

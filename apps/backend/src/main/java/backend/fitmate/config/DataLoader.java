@@ -75,14 +75,20 @@ public class DataLoader {
                     testDataEnabled,
                     forceReset);
 
+            long existingExerciseCount = exerciseRepository.count();
+
             // 운동 데이터 로드 (데이터가 없을 때만, 또는 강제 리셋 시)
             loadInitialExercises();
 
-            // MET 값 매핑 실행
-            try {
-                metsDataLoader.run();
-            } catch (Exception e) {
-                log.warn("MetsDataLoader failed", e);
+            // MET 값 매핑 실행 (초기 적재 또는 강제 리셋 시에만 실행하여 기존 데이터 삭제 방지)
+            if (existingExerciseCount == 0 || forceReset) {
+                try {
+                    metsDataLoader.run();
+                } catch (Exception e) {
+                    log.warn("MetsDataLoader failed", e);
+                }
+            } else {
+                log.info("Skipping MetsDataLoader because exercise data already exists (count={})", existingExerciseCount);
             }
 
             if (testDataEnabled && !initialDataOnly) {

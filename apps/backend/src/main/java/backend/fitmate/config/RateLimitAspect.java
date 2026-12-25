@@ -51,7 +51,7 @@ public class RateLimitAspect {
         RateLimit rateLimitAnnotation = method.getAnnotation(RateLimit.class);
 
         ProxyManager<String> proxyManager = applicationContext.getBean(ProxyManager.class);
-        String key = generateKey(rateLimitAnnotation.keyType());
+        String key = rateLimitAnnotation.bucketName() + ":" + generateKey(rateLimitAnnotation.keyType());
         BucketConfiguration configuration = createBucketConfiguration(rateLimitAnnotation.bucketName());
         Bucket bucket = proxyManager.getProxy(key, () -> configuration);
         ConsumptionProbe probe = bucket.tryConsumeAndReturnRemaining(1);

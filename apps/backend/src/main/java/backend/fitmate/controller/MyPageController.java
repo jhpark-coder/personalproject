@@ -395,14 +395,17 @@ public class MyPageController {
             LocalDate today = LocalDate.now();
             LocalDate cursor = today;
             while (days.contains(cursor)) { currentStreak++; cursor = cursor.minusDays(1); }
-            // 최장 streak 계산
-            LocalDate minDate = all.stream().map(WorkoutRecord::getWorkoutDate).min(LocalDate::compareTo).orElse(today);
-            LocalDate d = minDate;
-            while (!d.isAfter(today)) {
-                int s = 0; LocalDate c = d;
-                while (days.contains(c)) { s++; c = c.minusDays(1); }
-                if (s > longestStreak) longestStreak = s;
-                d = d.plusDays(1);
+            // 최장 streak 계산 (O(N))
+            for (LocalDate day : days) {
+                if (!days.contains(day.minusDays(1))) {
+                    int s = 1;
+                    LocalDate next = day.plusDays(1);
+                    while (days.contains(next)) {
+                        s++;
+                        next = next.plusDays(1);
+                    }
+                    if (s > longestStreak) longestStreak = s;
+                }
             }
             streak.put("current", currentStreak);
             streak.put("longest", longestStreak);

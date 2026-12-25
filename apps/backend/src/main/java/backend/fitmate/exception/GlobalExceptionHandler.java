@@ -6,13 +6,17 @@ import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -95,6 +99,42 @@ public class GlobalExceptionHandler {
         );
 
         return new ResponseEntity<>(response, HttpStatus.BAD_REQUEST);
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<Map<String, Object>> handleMessageNotReadable(HttpMessageNotReadableException ex, WebRequest request) {
+        logger.warn("요청 본문 파싱 실패: {}, 요청: {}", ex.getMessage(), request.getDescription(false));
+        return new ResponseEntity<>(
+            createErrorResponse(HttpStatus.BAD_REQUEST, "잘못된 요청 형식입니다", "INVALID_BODY"),
+            HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<Map<String, Object>> handleTypeMismatch(MethodArgumentTypeMismatchException ex, WebRequest request) {
+        logger.warn("파라미터 타입 불일치: {}, 요청: {}", ex.getName(), request.getDescription(false));
+        return new ResponseEntity<>(
+            createErrorResponse(HttpStatus.BAD_REQUEST, "잘못된 파라미터 타입입니다", "TYPE_MISMATCH"),
+            HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<Map<String, Object>> handleMissingParam(MissingServletRequestParameterException ex, WebRequest request) {
+        logger.warn("필수 파라미터 누락: {}, 요청: {}", ex.getParameterName(), request.getDescription(false));
+        return new ResponseEntity<>(
+            createErrorResponse(HttpStatus.BAD_REQUEST, "필수 파라미터가 누락되었습니다", "MISSING_PARAMETER"),
+            HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<Map<String, Object>> handleDataIntegrityViolation(DataIntegrityViolationException ex, WebRequest request) {
+        logger.warn("데이터 무결성 제약 위반: {}, 요청: {}", ex.getMessage(), request.getDescription(false));
+        return new ResponseEntity<>(
+            createErrorResponse(HttpStatus.CONFLICT, "중복되었거나 유효하지 않은 데이터입니다", "DATA_CONFLICT"),
+            HttpStatus.CONFLICT
+        );
     }
 
     // 일반적인 런타임 예외
