@@ -46,16 +46,24 @@ public class UserService {
 
     public User signup(String email, String password, String nickname,
                        String name, String birthDate, String gender, String phoneNumber, String goal) {
+        if (email == null || email.trim().isEmpty()) {
+            throw new IllegalArgumentException("Email is required.");
+        }
+        String normalizedEmail = email.trim();
+        if (isEmailExists(normalizedEmail)) {
+            throw new IllegalArgumentException("Email already exists.");
+        }
+
         if (nickname != null && !nickname.trim().isEmpty() && isNicknameExists(nickname)) {
-            throw new RuntimeException("Nickname already exists.");
+            throw new IllegalArgumentException("Nickname already exists.");
         }
 
         if (isPhoneNumberExists(phoneNumber)) {
-            throw new RuntimeException("Phone number already exists.");
+            throw new IllegalArgumentException("Phone number already exists.");
         }
 
         User user = new User();
-        user.setEmail(email);
+        user.setEmail(normalizedEmail);
         user.setPassword(passwordEncoder.encode(password));
         user.setNickname(nickname);
         user.setName(name);

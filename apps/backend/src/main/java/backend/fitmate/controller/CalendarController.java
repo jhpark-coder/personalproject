@@ -5,6 +5,7 @@ import java.security.GeneralSecurityException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -32,6 +33,7 @@ import org.springframework.web.util.UriComponentsBuilder;
 import com.google.api.client.util.DateTime;
 import com.google.api.services.calendar.model.Event;
 
+import backend.fitmate.config.JwtCookieService;
 import backend.fitmate.service.CalendarService;
 import backend.fitmate.user.entity.User;
 import backend.fitmate.user.service.UserService;
@@ -50,6 +52,7 @@ public class CalendarController {
     private final UserService userService;
     private final RedisTemplate<String, Object> redisTemplate;
     private final CalendarService calendarService;
+    private final JwtCookieService jwtCookieService;
 
     @Value("${app.backend.url}")
     private String backendUrl;
@@ -60,17 +63,18 @@ public class CalendarController {
     }
 
     @GetMapping("/auth/google")
-    public ResponseEntity<?> startGoogleAuth(HttpServletRequest request) {
+    public ResponseEntity<?> startGoogleAuth(HttpServletRequest request, HttpServletResponse response) {
         try {
             Long userId = getUserIdFromAuthentication(SecurityContextHolder.getContext().getAuthentication());
 
-            String calendarLinkingKey = "calendar_linking_user:" + userId;
+            String nonce = UUID.randomUUID().toString();
+            String calendarLinkingKey = "calendar_linking_nonce:" + nonce;
             redisTemplate.opsForValue().set(calendarLinkingKey, userId.toString(), 300, java.util.concurrent.TimeUnit.SECONDS);
+            jwtCookieService.addCalendarLinkingCookie(response, nonce);
 
             String externalBaseUrl = resolveExternalBaseUrl(request);
             String authUrl = UriComponentsBuilder.fromHttpUrl(externalBaseUrl)
                     .path("/oauth2/authorization/google")
-                    .queryParam("user_id", userId)
                     .queryParam("calendar_only", "true")
                     .toUriString();
 

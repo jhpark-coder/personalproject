@@ -25,12 +25,18 @@ export class JwtAuthService {
 
     const [encodedHeader, encodedPayload, signature] = parts;
     const header = this.decodeJson<{ alg?: string }>(encodedHeader);
-    if (header?.alg !== 'HS512') return null;
+    const algorithm =
+      header?.alg === 'HS512'
+        ? 'sha512'
+        : header?.alg === 'HS256'
+          ? 'sha256'
+          : null;
+    if (!algorithm) return null;
 
     const secret = this.getSecret();
     if (!secret) return null;
 
-    const expectedSignature = createHmac('sha512', secret)
+    const expectedSignature = createHmac(algorithm, secret)
       .update(`${encodedHeader}.${encodedPayload}`)
       .digest('base64url');
 
@@ -41,10 +47,23 @@ export class JwtAuthService {
       role?: string;
       roles?: string[];
       sub?: string | number;
+      tokenType?: string;
+      calendarOnly?: boolean;
     }>(encodedPayload);
     if (!payload?.sub) return null;
 
-    if (payload.exp && Math.floor(Date.now() / 1000) >= payload.exp) {
+    if (
+      payload.calendarOnly === true ||
+      payload.tokenType === 'refresh' ||
+      payload.tokenType === 'calendar'
+    ) {
+      return null;
+    }
+
+    if (
+      typeof payload.exp !== 'number' ||
+      Math.floor(Date.now() / 1000) >= payload.exp
+    ) {
       return null;
     }
 
@@ -148,7 +167,11 @@ export class JwtAuthService {
       cookie.startsWith(`${AUTH_COOKIE_NAME}=`),
     );
     if (!tokenCookie) return undefined;
-    return decodeURIComponent(tokenCookie.slice(AUTH_COOKIE_NAME.length + 1));
+    try {
+      return decodeURIComponent(tokenCookie.slice(AUTH_COOKIE_NAME.length + 1));
+    } catch {
+      return undefined;
+    }
   }
 
   private getSecret(): string | null {

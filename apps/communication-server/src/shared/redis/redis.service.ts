@@ -23,9 +23,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
       password: redisConfig.password || undefined,
       db: redisConfig.db,
       keyPrefix: redisConfig.keyPrefix,
-      retryDelayOnFailover: 100,
       maxRetriesPerRequest: 3,
-    } as any);
+    });
 
     this.redis.on('error', (error) => {
       this.logger.error('Redis connection error.', error);
@@ -92,7 +91,25 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return { allowed: true };
   }
 
-  // 레이트 리밋 증가
+  // OTP 검증 실패 횟수 증가
+  async incrementOtpVerifyFailures(
+    phone: string,
+    ttlSeconds: number = 300,
+  ): Promise<number> {
+    const key = `otp_verify_fail:${phone}`;
+    const count = await this.redis.incr(key);
+    if (count === 1) {
+      await this.redis.expire(key, ttlSeconds);
+    }
+    return count;
+  }
+
+  // OTP 검증 실패 횟수 초기화
+  async clearOtpVerifyFailures(phone: string): Promise<void> {
+    await this.redis.del(`otp_verify_fail:${phone}`);
+  }
+
+  // 레이트 리밋 증가 (고정 윈도우)
   async incrementRateLimit(
     phone: string,
     windowMs: number = 60000,
@@ -100,32 +117,50 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     const otpConfig = this.configService.get('redis.otp');
     const rateLimitKey = `${otpConfig.rateLimitPrefix}${phone}`;
 
-    const multi = this.redis.multi();
-    multi.incr(rateLimitKey);
-    multi.expire(rateLimitKey, Math.ceil(windowMs / 1000));
-    await multi.exec();
+    const count = await this.redis.incr(rateLimitKey);
+    if (count === 1) {
+      await this.redis.expire(rateLimitKey, Math.ceil(windowMs / 1000));
+    }
   }
 
-  // 만료된 키 정리
+  // 만료된 키 정리 (비블로킹 SCAN 사용, keyPrefix 중복 적용 방지)
   async cleanupExpiredKeys(): Promise<number> {
-    const otpConfig = this.configService.get('redis.otp');
-    const pattern = `${otpConfig.prefix}*`;
+    const redisConfig = this.configService.get('redis');
+    const keyPrefix = redisConfig?.keyPrefix || '';
+    const otpPrefix = redisConfig?.otp?.prefix || 'otp:';
+    const matchPattern = `${keyPrefix}${otpPrefix}*`;
 
-    const keys = await this.redis.keys(pattern);
-    if (keys.length === 0) return 0;
+    let cursor = '0';
+    let deletedCount = 0;
 
-    const expiredKeys: string[] = [];
-    for (const key of keys) {
-      const ttl = await this.redis.ttl(key);
-      if (ttl <= 0) {
-        expiredKeys.push(key);
+    do {
+      const [nextCursor, rawKeys] = await this.redis.scan(
+        cursor,
+        'MATCH',
+        matchPattern,
+        'COUNT',
+        100,
+      );
+      cursor = nextCursor;
+
+      const expiredKeys: string[] = [];
+      for (const rawKey of rawKeys) {
+        const key =
+          keyPrefix && rawKey.startsWith(keyPrefix)
+            ? rawKey.slice(keyPrefix.length)
+            : rawKey;
+        const ttl = await this.redis.ttl(key);
+        if (ttl <= 0) {
+          expiredKeys.push(key);
+        }
       }
-    }
 
-    if (expiredKeys.length > 0) {
-      await this.redis.del(...expiredKeys);
-    }
+      if (expiredKeys.length > 0) {
+        await this.redis.del(...expiredKeys);
+        deletedCount += expiredKeys.length;
+      }
+    } while (cursor !== '0');
 
-    return expiredKeys.length;
+    return deletedCount;
   }
 }

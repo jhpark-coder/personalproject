@@ -73,8 +73,7 @@ public class SecurityConfig {
                     "/api/auth/verify-email-code",
                     "/api/auth/resend-verification-email",
                     "/api/auth/check-email",
-                    "/api/auth/verify-phone",
-                    "/test/**"
+                    "/api/auth/verify-phone"
                 ).permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/exercises/**", "/api/exercise-information/**").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/exercises/**", "/api/exercise-information/**").hasRole("ADMIN")
@@ -103,8 +102,7 @@ public class SecurityConfig {
                     "/api/auth/verify-phone",
                     "/oauth2/**",
                     "/login/oauth2/**",
-                    "/error",
-                    "/test/**"
+                    "/error"
                 ))
             .cors(cors -> cors.configurationSource(corsConfigurationSource()))
             .sessionManagement(session -> session
@@ -151,12 +149,22 @@ public class SecurityConfig {
                         }
                         break;
                     case "kakao":
-                        Map<String, Object> kakaoAccount = (Map<String, Object>) attributes.get("kakao_account");
-                        Map<String, Object> kakaoProfile = (Map<String, Object>) kakaoAccount.get("profile");
-                        email = (String) kakaoAccount.get("email");
-                        name = (String) kakaoProfile.get("nickname");
-                        picture = (String) kakaoProfile.get("profile_image_url");
-                        oauthId = attributes.get("id").toString();
+                        Map<String, Object> kakaoAccount = attributes.get("kakao_account") instanceof Map
+                                ? (Map<String, Object>) attributes.get("kakao_account")
+                                : null;
+                        Map<String, Object> kakaoProfile = kakaoAccount != null && kakaoAccount.get("profile") instanceof Map
+                                ? (Map<String, Object>) kakaoAccount.get("profile")
+                                : null;
+                        email = attributes.get("email") != null
+                                ? (String) attributes.get("email")
+                                : (kakaoAccount != null ? (String) kakaoAccount.get("email") : null);
+                        name = attributes.get("name") != null
+                                ? (String) attributes.get("name")
+                                : (kakaoProfile != null ? (String) kakaoProfile.get("nickname") : null);
+                        picture = attributes.get("picture") != null
+                                ? (String) attributes.get("picture")
+                                : (kakaoProfile != null ? (String) kakaoProfile.get("profile_image_url") : null);
+                        oauthId = attributes.get("id") != null ? attributes.get("id").toString() : null;
                         break;
                     default:
                         throw new RuntimeException("Unsupported OAuth2 provider: " + registrationId);
@@ -166,18 +174,20 @@ public class SecurityConfig {
                 Long calendarLinkingUserId = null;
 
                 try {
-                    java.util.Set<String> keys = redisTemplate.keys("calendar_linking_user:*");
-                    if (keys != null && !keys.isEmpty() && "google".equals(registrationId)) {
-                        String firstKey = keys.iterator().next();
-                        String storedUserId = (String) redisTemplate.opsForValue().get(firstKey);
-                        if (storedUserId != null) {
+                    java.util.Optional<String> linkingNonce = jwtCookieService.resolveCalendarLinkingNonce(request);
+                    if (linkingNonce.isPresent() && "google".equals(registrationId)) {
+                        String linkingKey = "calendar_linking_nonce:" + linkingNonce.get();
+                        Object storedValue = redisTemplate.opsForValue().get(linkingKey);
+                        redisTemplate.delete(linkingKey);
+                        jwtCookieService.clearCalendarLinkingCookie(response);
+
+                        if (storedValue != null) {
                             try {
-                                Long userId = Long.parseLong(storedUserId);
+                                Long userId = Long.parseLong(storedValue.toString());
                                 User user = userRepository.findById(userId).orElse(null);
                                 if (user != null) {
                                     isCalendarRequest = true;
                                     calendarLinkingUserId = userId;
-                                    redisTemplate.delete(firstKey);
                                     log.debug("Calendar OAuth linking request detected: userId={}", userId);
                                 } else {
                                     log.warn("Calendar OAuth linking user not found: userId={}", userId);

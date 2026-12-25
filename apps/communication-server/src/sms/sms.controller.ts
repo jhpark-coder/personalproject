@@ -1,5 +1,6 @@
 import {
   Controller,
+  Get,
   Post,
   Body,
   Headers,
@@ -142,6 +143,7 @@ export class SmsController {
   /**
    * SMS 서비스 상태 확인
    */
+  @Get('health')
   @Post('health')
   async healthCheck() {
     return {
@@ -174,6 +176,12 @@ export class SmsController {
           message: '인증 코드가 발송되었습니다.',
           expiresIn: 300, // 5분
         };
+      } else if (result.rateLimited) {
+        throw new HttpException(
+          result.message ||
+            '요청 횟수를 초과했습니다. 잠시 후 다시 시도해주세요.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       } else {
         throw new HttpException(
           result.message || '인증 코드 발송에 실패했습니다.',
@@ -181,9 +189,12 @@ export class SmsController {
         );
       }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
-        error.message || '인증 코드 발송 중 오류가 발생했습니다.',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        '인증 코드 발송 중 오류가 발생했습니다.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -211,6 +222,12 @@ export class SmsController {
           message: '인증이 완료되었습니다.',
           verified: true,
         };
+      } else if (result.locked) {
+        throw new HttpException(
+          result.message ||
+            '인증 실패 횟수를 초과했습니다. 새 코드를 요청해주세요.',
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
       } else {
         throw new HttpException(
           result.message || '인증 코드가 올바르지 않습니다.',
@@ -218,9 +235,12 @@ export class SmsController {
         );
       }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
-        error.message || '인증 코드 확인 중 오류가 발생했습니다.',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        '인증 코드 확인 중 오류가 발생했습니다.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }

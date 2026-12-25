@@ -1,5 +1,6 @@
 package backend.fitmate.config;
 
+import java.nio.charset.StandardCharsets;
 import java.util.Date;
 
 import javax.crypto.SecretKey;
@@ -34,10 +35,15 @@ public class JwtTokenProvider {
     private long refreshTokenValidTime = 24 * 60 * 60 * 1000L; // 리프레시 토큰 유효시간 24시간
 
     private SecretKey getSigningKey() {
-        if (secretKey == null || secretKey.length() < 32) {
-            throw new IllegalStateException("JWT secret must be at least 32 characters long");
+        if (secretKey == null || secretKey.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("JWT secret must be at least 32 bytes long");
         }
-        return Keys.hmacShaKeyFor(secretKey.getBytes());
+        return Keys.hmacShaKeyFor(secretKey.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private SignatureAlgorithm getSignatureAlgorithm() {
+        byte[] keyBytes = secretKey.getBytes(StandardCharsets.UTF_8);
+        return keyBytes.length >= 64 ? SignatureAlgorithm.HS512 : SignatureAlgorithm.HS256;
     }
 
     public String createToken(Long userId, String email, String name, String provider, String oauthId, String picture, String role) {
@@ -48,12 +54,13 @@ public class JwtTokenProvider {
         claims.put("oauthId", oauthId);
         claims.put("picture", picture);
         claims.put("role", role);
+        claims.put("tokenType", "access");
         Date now = new Date();
         return Jwts.builder()
                 .setClaims(claims)
                 .setIssuedAt(now)
                 .setExpiration(new Date(now.getTime() + tokenValidTime))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS512)
+                .signWith(getSigningKey(), getSignatureAlgorithm())
                 .compact();
     }
 
@@ -61,9 +68,10 @@ public class JwtTokenProvider {
         Date now = new Date();
         return Jwts.builder()
                 .setSubject(String.valueOf(userId))
+                .claim("tokenType", "refresh")
                 .setIssuedAt(now)
                 .setExpiration(new Date(now.getTime() + refreshTokenValidTime))
-                .signWith(getSigningKey(), SignatureAlgorithm.HS512)
+                .signWith(getSigningKey(), getSignatureAlgorithm())
                 .compact();
     }
 
@@ -129,10 +137,25 @@ public class JwtTokenProvider {
                 .claim("oauthId", oauthId)
                 .claim("picture", picture)
                 .claim("calendarOnly", true)
+                .claim("tokenType", "calendar")
                 .setIssuedAt(now)
                 .setExpiration(expiryDate)
-                .signWith(getSigningKey(), SignatureAlgorithm.HS512)
+                .signWith(getSigningKey(), getSignatureAlgorithm())
                 .compact();
+    }
+
+    public boolean isAccessToken(String token) {
+        try {
+            Claims claims = getClaimsFromToken(token);
+            Boolean calendarOnly = claims.get("calendarOnly", Boolean.class);
+            if (Boolean.TRUE.equals(calendarOnly)) {
+                return false;
+            }
+            String tokenType = claims.get("tokenType", String.class);
+            return tokenType == null || "access".equals(tokenType);
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /**

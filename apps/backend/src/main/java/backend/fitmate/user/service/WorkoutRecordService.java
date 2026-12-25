@@ -27,6 +27,7 @@ public class WorkoutRecordService {
         User user = userService.findById(userId)
             .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
+        workoutRecord.setId(null);
         workoutRecord.setUser(user);
         return workoutRecordRepository.save(workoutRecord);
     }

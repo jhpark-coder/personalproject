@@ -59,6 +59,7 @@ class JwtAuthenticationFilterTests {
         Authentication authentication = new UsernamePasswordAuthenticationToken("7", null);
 
         when(jwtTokenProvider.validateToken("cookie-token")).thenReturn(true);
+        when(jwtTokenProvider.isAccessToken("cookie-token")).thenReturn(true);
         when(jwtTokenProvider.getAuthentication("cookie-token")).thenReturn(authentication);
 
         filter.doFilter(request, response, new MockFilterChain());
@@ -77,6 +78,7 @@ class JwtAuthenticationFilterTests {
         Authentication authentication = new UsernamePasswordAuthenticationToken("8", null);
 
         when(jwtTokenProvider.validateToken("bearer-token")).thenReturn(true);
+        when(jwtTokenProvider.isAccessToken("bearer-token")).thenReturn(true);
         when(jwtTokenProvider.getAuthentication("bearer-token")).thenReturn(authentication);
 
         filter.doFilter(request, response, new MockFilterChain());
@@ -94,5 +96,20 @@ class JwtAuthenticationFilterTests {
         filter.doFilter(request, response, new MockFilterChain());
 
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+    }
+
+    @Test
+    void rejectsNonAccessToken() throws Exception {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/auth/profile");
+        request.addHeader("Authorization", "Bearer refresh-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        when(jwtTokenProvider.validateToken("refresh-token")).thenReturn(true);
+        when(jwtTokenProvider.isAccessToken("refresh-token")).thenReturn(false);
+
+        filter.doFilter(request, response, new MockFilterChain());
+
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(jwtTokenProvider, never()).getAuthentication("refresh-token");
     }
 }

@@ -27,12 +27,19 @@ public class BodyRecordService {
         User user = userService.findById(userId)
             .orElseThrow(() -> new RuntimeException("사용자를 찾을 수 없습니다."));
 
-        // 체중이 입력된 경우 사용자 프로필의 체중도 업데이트
+        // 최신 날짜 기록인 경우에만 사용자 프로필의 현재 체중 업데이트 (과거 기록 소급 입력 시 덮어쓰기 방지)
         if (bodyRecord.getWeight() != null) {
-            user.setWeight(String.valueOf(bodyRecord.getWeight()));
-            userService.save(user);
+            Optional<BodyRecord> latest = bodyRecordRepository.findFirstByUserIdOrderByMeasureDateDesc(userId);
+            boolean isLatestOrNewer = latest.isEmpty()
+                || bodyRecord.getMeasureDate() == null
+                || !bodyRecord.getMeasureDate().isBefore(latest.get().getMeasureDate());
+            if (isLatestOrNewer) {
+                user.setWeight(String.valueOf(bodyRecord.getWeight()));
+                userService.save(user);
+            }
         }
 
+        bodyRecord.setId(null);
         bodyRecord.setUser(user);
         return bodyRecordRepository.save(bodyRecord);
     }

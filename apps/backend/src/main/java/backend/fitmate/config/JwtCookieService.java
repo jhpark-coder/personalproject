@@ -17,6 +17,7 @@ import jakarta.servlet.http.HttpServletResponse;
 public class JwtCookieService {
 
     public static final String AUTH_COOKIE_NAME = "fitmate_auth";
+    public static final String CALENDAR_LINKING_COOKIE_NAME = "fitmate_calendar_link";
 
     @Value("${jwt.expiration:86400000}")
     private long tokenValidTimeMillis;
@@ -61,13 +62,51 @@ public class JwtCookieService {
     }
 
     public Optional<String> resolveToken(HttpServletRequest request) {
+        return resolveCookieValue(request, AUTH_COOKIE_NAME);
+    }
+
+    public void addCalendarLinkingCookie(HttpServletResponse response, String nonce) {
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(CALENDAR_LINKING_COOKIE_NAME, nonce)
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite(sameSite)
+                .path("/")
+                .maxAge(Duration.ofSeconds(300));
+
+        if (cookieDomain != null && !cookieDomain.isBlank()) {
+            builder.domain(cookieDomain);
+        }
+
+        response.addHeader(HttpHeaders.SET_COOKIE, builder.build().toString());
+    }
+
+    public void clearCalendarLinkingCookie(HttpServletResponse response) {
+        ResponseCookie.ResponseCookieBuilder builder = ResponseCookie.from(CALENDAR_LINKING_COOKIE_NAME, "")
+                .httpOnly(true)
+                .secure(secureCookie)
+                .sameSite(sameSite)
+                .path("/")
+                .maxAge(Duration.ZERO);
+
+        if (cookieDomain != null && !cookieDomain.isBlank()) {
+            builder.domain(cookieDomain);
+        }
+
+        response.addHeader(HttpHeaders.SET_COOKIE, builder.build().toString());
+    }
+
+    public Optional<String> resolveCalendarLinkingNonce(HttpServletRequest request) {
+        return resolveCookieValue(request, CALENDAR_LINKING_COOKIE_NAME);
+    }
+
+    private Optional<String> resolveCookieValue(HttpServletRequest request, String cookieName) {
         Cookie[] cookies = request.getCookies();
         if (cookies == null || cookies.length == 0) {
             return Optional.empty();
         }
 
         return Arrays.stream(cookies)
-                .filter(cookie -> AUTH_COOKIE_NAME.equals(cookie.getName()))
+                .filter(cookie -> cookieName.equals(cookie.getName()))
                 .map(Cookie::getValue)
                 .filter(value -> value != null && !value.isBlank())
                 .findFirst();

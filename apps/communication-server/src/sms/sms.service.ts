@@ -1,7 +1,10 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomInt, timingSafeEqual } from 'node:crypto';
 import * as twilio from 'twilio';
 import { RedisService } from '../shared/redis/redis.service';
+
+const MAX_OTP_VERIFY_ATTEMPTS = 5;
 
 @Injectable()
 export class SmsService implements OnModuleInit {
@@ -101,12 +104,21 @@ export class SmsService implements OnModuleInit {
   }
 
   private generateOtp(): string {
-    return Math.floor(100000 + Math.random() * 900000).toString();
+    return randomInt(100000, 1000000).toString();
+  }
+
+  private safeCompareOtp(expected: string, actual: string): boolean {
+    const expectedBuf = Buffer.from(expected, 'utf8');
+    const actualBuf = Buffer.from(actual, 'utf8');
+    if (expectedBuf.length !== actualBuf.length) {
+      return false;
+    }
+    return timingSafeEqual(expectedBuf, actualBuf);
   }
 
   async requestOtp(
     phone: string,
-  ): Promise<{ success: boolean; message?: string }> {
+  ): Promise<{ success: boolean; message?: string; rateLimited?: boolean }> {
     try {
       const rateLimitCheck = await this.redisService.checkRateLimit(phone);
       if (!rateLimitCheck.allowed) {
@@ -115,6 +127,7 @@ export class SmsService implements OnModuleInit {
         );
         return {
           success: false,
+          rateLimited: true,
           message: `Too many requests. Try again in ${remainingMinutes} minutes.`,
         };
       }
@@ -123,9 +136,10 @@ export class SmsService implements OnModuleInit {
       const otpConfig = this.configService.get<{
         ttl: number;
         rateLimitWindow: number;
-      }>('redis.otp') ?? { ttl: 300, rateLimitWindow: 3600 };
+      }>('redis.otp') ?? { ttl: 300, rateLimitWindow: 3600000 };
 
       await this.redisService.setOtp(phone, otp, otpConfig.ttl);
+      await this.redisService.clearOtpVerifyFailures(phone);
       await this.redisService.incrementRateLimit(
         phone,
         otpConfig.rateLimitWindow,
@@ -158,7 +172,7 @@ export class SmsService implements OnModuleInit {
   async verifyOtp(
     phone: string,
     code: string,
-  ): Promise<{ success: boolean; message?: string }> {
+  ): Promise<{ success: boolean; message?: string; locked?: boolean }> {
     try {
       const storedOtp = await this.redisService.getOtp(phone);
 
@@ -169,11 +183,28 @@ export class SmsService implements OnModuleInit {
         };
       }
 
-      if (storedOtp !== code) {
+      if (!this.safeCompareOtp(storedOtp, String(code))) {
+        const failures = await this.redisService.incrementOtpVerifyFailures(
+          phone,
+          300,
+        );
+        if (failures >= MAX_OTP_VERIFY_ATTEMPTS) {
+          await this.redisService.deleteOtp(phone);
+          await this.redisService.clearOtpVerifyFailures(phone);
+          this.logger.warn(
+            `OTP locked after too many failures: phone=${this.maskPhone(phone)}`,
+          );
+          return {
+            success: false,
+            locked: true,
+            message: 'Too many failed attempts. Please request a new code.',
+          };
+        }
         return { success: false, message: 'Invalid verification code.' };
       }
 
       await this.redisService.deleteOtp(phone);
+      await this.redisService.clearOtpVerifyFailures(phone);
 
       this.logger.log(`OTP verified: phone=${this.maskPhone(phone)}`);
       return { success: true, message: 'Verification completed.' };
