@@ -82,7 +82,9 @@ const MemberForm: React.FC = () => {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
+        setCurrentProvider('local');
+
         if (data.token) {
           setAuthToken(data.token);
         } else {
@@ -93,8 +95,6 @@ const MemberForm: React.FC = () => {
           setStoredUser(data.user);
           setUserFromLogin(data.user, data.token ?? '');
         }
-
-        setCurrentProvider('local');
 
         const justSignedUp = consumeJustSignedUp();
         if (justSignedUp) {

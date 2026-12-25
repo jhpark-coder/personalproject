@@ -203,7 +203,12 @@ const Calendar: React.FC = () => {
           'Content-Type': 'application/json',
         },
       });
-      setCalendarStatus(await response.json());
+      if (!response.ok) {
+        setCalendarStatus({ connected: false });
+        return;
+      }
+      const data = await response.json();
+      setCalendarStatus(data?.status ?? data ?? { connected: false });
     } catch (statusError) {
       logger.error('캘린더 상태 확인 실패:', statusError);
       setCalendarStatus({ connected: false });

@@ -11,6 +11,14 @@ interface NavigationBarProps {
   className?: string;
 }
 
+interface NavItem {
+  to: string;
+  label: string;
+  icon: React.ComponentType<{ size?: number; strokeWidth?: number }>;
+  badge?: number;
+  activePaths?: string[];
+}
+
 const NavigationBar: React.FC<NavigationBarProps> = ({ className = '' }) => {
   const location = useLocation();
   const { user } = useUser();
@@ -20,7 +28,7 @@ const NavigationBar: React.FC<NavigationBarProps> = ({ className = '' }) => {
   const isAdmin = (user?.role || 'ROLE_USER') === 'ROLE_ADMIN';
   const chatPath = isAdmin ? '/chat-dashboard' : '/chat';
 
-  const navItems = [
+  const navItems: NavItem[] = [
     { to: '/', label: '홈', icon: Home },
     { to: '/calendar', label: '캘린더', icon: CalendarDays },
     { to: '/programs', label: '운동 정보', icon: Dumbbell },
@@ -28,7 +36,7 @@ const NavigationBar: React.FC<NavigationBarProps> = ({ className = '' }) => {
     { to: '/notifications', label: '알림', icon: Bell, badge: unreadCount },
     { to: '/profile', label: '마이페이지', icon: UserCircle },
   ];
-  const desktopNavItems = [
+  const desktopNavItems: NavItem[] = [
     ...navItems,
     {
       to: chatPath,

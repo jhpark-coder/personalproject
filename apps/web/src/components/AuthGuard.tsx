@@ -12,12 +12,17 @@ import {
 interface AuthGuardProps {
   children: React.ReactNode;
   requireAuth?: boolean;
+  requireAdmin?: boolean;
 }
 
-const AuthGuard: React.FC<AuthGuardProps> = ({ children, requireAuth = true }) => {
+const AuthGuard: React.FC<AuthGuardProps> = ({
+  children,
+  requireAuth = true,
+  requireAdmin = false,
+}) => {
   const navigate = useNavigate();
   const location = useLocation();
-  const { user, loading, error } = useUser();
+  const { user, loading, error, refresh } = useUser();
   const [isLoading, setIsLoading] = useState(true);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [retryCount, setRetryCount] = useState(0);
@@ -59,6 +64,15 @@ const AuthGuard: React.FC<AuthGuardProps> = ({ children, requireAuth = true }) =
           logger.debug('🛠 온보딩 플래그 보정: 프로필 완성으로 완료 처리');
         }
 
+        // 관리자 전용 라우트 체크
+        if (requireAdmin && !isAdmin) {
+          logger.debug('🚫 관리자 권한 필요, 메인 페이지로 이동');
+          navigate('/', { replace: true });
+          setIsAuthenticated(false);
+          setIsLoading(false);
+          return;
+        }
+
         // 관리자가 온보딩 페이지에 접근하려고 하면 메인 페이지로 리다이렉트
         if (isAdmin && isOnboardingPage) {
           logger.debug('👨‍💼 관리자 온보딩 페이지 접근 차단, 메인 페이지로 이동');
@@ -86,18 +100,21 @@ const AuthGuard: React.FC<AuthGuardProps> = ({ children, requireAuth = true }) =
         logger.debug('❌ AuthGuard: 인증 실패, 로그인 페이지로 이동');
         logger.debug('❌ AuthGuard 상세:', { error, user: user?.id });
 
-        // 재시도 로직 (최대 2회)
+        // 재시도 로직 (최대 2회, 전체 리로드 대신 세션 refresh 호출)
         if (retryCount < 2 && (error.includes('FAILED') || error.includes('서버 응답 시간 초과'))) {
           logger.debug(`🔄 AuthGuard 재시도 ${retryCount + 1}/2`);
-          setRetryCount(prev => prev + 1);
-          setTimeout(() => {
-            // UserContext의 refresh 함수 호출
-            window.location.reload();
+          const timerId = window.setTimeout(() => {
+            setRetryCount(prev => prev + 1);
+            refresh();
           }, 2000);
-          return;
+          return () => window.clearTimeout(timerId);
         }
 
-        navigate('/login');
+        navigate('/login', { replace: true });
+        setIsAuthenticated(false);
+        setIsLoading(false);
+      } else if (!user && requireAuth) {
+        navigate('/login', { replace: true });
         setIsAuthenticated(false);
         setIsLoading(false);
       } else if (!requireAuth) {
@@ -106,7 +123,7 @@ const AuthGuard: React.FC<AuthGuardProps> = ({ children, requireAuth = true }) =
         setIsLoading(false);
       }
     }
-  }, [user, loading, error, requireAuth, navigate, retryCount, location.pathname]);
+  }, [user, loading, error, requireAuth, requireAdmin, navigate, refresh, retryCount, location.pathname]);
 
   if (isLoading) {
     return (

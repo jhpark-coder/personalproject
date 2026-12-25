@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeft, BarChart3, CalendarDays, Dumbbell, LogOut, Mail, Phone, Ruler, Scale, Trophy, UserRound, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../../context/UserContext';
+import { useUserSessionStore } from '../../app/providers/userSessionStore';
+import { useDashboardStore } from '../../features/dashboard/store/dashboardStore';
 import NavigationBar from '../NavigationBar';
 import ChatButton from '../ChatButton';
 import { API_ENDPOINTS } from '../../config/api';
@@ -117,7 +119,7 @@ const Profile: React.FC = () => {
 
   const handleLogout = async () => {
     try {
-      await authFetch('/api/auth/logout', {
+      await authFetch(API_ENDPOINTS.LOGOUT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -127,7 +129,9 @@ const Profile: React.FC = () => {
       logger.error('로그아웃 중 오류:', logoutError);
     } finally {
       clearAuthSession();
-      navigate('/login');
+      useUserSessionStore.getState().clearSession(null);
+      useDashboardStore.getState().resetDashboard();
+      navigate('/login', { replace: true });
     }
   };
 

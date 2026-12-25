@@ -109,10 +109,10 @@ const ChatDashboard: React.FC = () => {
       }, 1500);
     }
 
-    const originalTitle = document.title;
-    document.title = `[새 메시지] ${originalTitle}`;
+    const baseTitle = document.title.replace(/^\[새 메시지\]\s*/, '');
+    document.title = `[새 메시지] ${baseTitle}`;
     setTimeout(() => {
-      document.title = originalTitle;
+      document.title = baseTitle;
     }, 1000);
   }, []);
 
@@ -121,32 +121,40 @@ const ChatDashboard: React.FC = () => {
     const savedAllMessages = localStorage.getItem('chat_allMessages');
 
     if (savedCurrentUser && savedCurrentUser !== 'null') {
-      const parsedUser = JSON.parse(savedCurrentUser);
-      setCurrentUser(parsedUser);
-      logger.debug('복원된 현재 사용자:', parsedUser);
+      try {
+        const parsedUser = JSON.parse(savedCurrentUser);
+        setCurrentUser(parsedUser);
+        logger.debug('복원된 현재 사용자:', parsedUser);
+      } catch {
+        localStorage.removeItem('chat_currentUser');
+      }
     }
     if (savedAllMessages) {
-      const restoredMessages = new Map<string, Message[]>(JSON.parse(savedAllMessages));
-      setAllMessages(restoredMessages);
-      setUsers((prev) => {
-        const nextUsers = new Map(prev);
-        restoredMessages.forEach((items, username) => {
-          if (username.includes('관리자') || username.includes('admin')) return;
+      try {
+        const restoredMessages = new Map<string, Message[]>(JSON.parse(savedAllMessages));
+        setAllMessages(restoredMessages);
+        setUsers((prev) => {
+          const nextUsers = new Map(prev);
+          restoredMessages.forEach((items, username) => {
+            if (username.includes('관리자') || username.includes('admin')) return;
 
-          const lastMessage = items[items.length - 1];
-          nextUsers.set(username, {
-            username,
-            status: 'offline',
-            lastMessage: lastMessage
-              ? {
-                  content: lastMessage.content,
-                  timestamp: lastMessage.timestamp,
-                }
-              : undefined,
+            const lastMessage = items[items.length - 1];
+            nextUsers.set(username, {
+              username,
+              status: 'offline',
+              lastMessage: lastMessage
+                ? {
+                    content: lastMessage.content,
+                    timestamp: lastMessage.timestamp,
+                  }
+                : undefined,
+            });
           });
+          return nextUsers;
         });
-        return nextUsers;
-      });
+      } catch {
+        localStorage.removeItem('chat_allMessages');
+      }
     }
 
     setUsers((prev) => {
@@ -210,13 +218,13 @@ const ChatDashboard: React.FC = () => {
         const nextUsers = new Map(prev);
         const target = nextUsers.get(data.sender);
         nextUsers.set(data.sender, {
+          ...target,
           username: data.sender,
           status: 'online',
           lastMessage: {
             content: data.content,
             timestamp: data.timestamp,
           },
-          ...target,
         });
         return nextUsers;
       });
@@ -276,24 +284,6 @@ const ChatDashboard: React.FC = () => {
           });
 
           newSocket.emit('getUserLastMessage', { userId: fullUsername });
-        });
-      } else {
-        const testUsers = ['사용자_test1', '사용자_test2', '사용자_ljs4mu4jp'];
-        testUsers.forEach((username) => {
-          setUsers((prev) => {
-            const nextUsers = new Map(prev);
-            if (!nextUsers.has(username)) {
-              nextUsers.set(username, {
-                username,
-                status: 'offline',
-                lastMessage: {
-                  content: '테스트 메시지',
-                  timestamp: new Date().toISOString(),
-                },
-              });
-            }
-            return nextUsers;
-          });
         });
       }
     });

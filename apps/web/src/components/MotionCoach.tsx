@@ -61,6 +61,13 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
   const processingRef = useRef(false);
   const firstDetectionLogged = useRef(false);
   const stateRef = useRef<ExerciseState>(createExerciseState());
+  const exerciseTypeRef = useRef<ExerciseType>(exerciseType);
+  const poseRef = useRef<Pose | null>(null);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    exerciseTypeRef.current = exerciseType;
+  }, [exerciseType]);
 
   const [isDetecting, setIsDetecting] = useState(false);
   const [pose, setPose] = useState<Pose | null>(null);
@@ -127,14 +134,14 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
           addLog('첫 자세 감지', { points: results.poseLandmarks.length });
           firstDetectionLogged.current = true;
         }
-        const analysis = analyzeExercise(results.poseLandmarks, exerciseType, stateRef.current);
+        const analysis = analyzeExercise(results.poseLandmarks, exerciseTypeRef.current, stateRef.current);
         setExerciseAnalysis(analysis);
         drawPoseOnCanvas(results.poseLandmarks);
       } else if (!firstDetectionLogged.current && Math.random() < 0.1) {
         addLog('아직 자세가 감지되지 않았습니다.');
       }
     },
-    [addLog, drawPoseOnCanvas, exerciseType],
+    [addLog, drawPoseOnCanvas],
   );
 
   const createPose = useCallback(() => {
@@ -157,7 +164,12 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
   const initializeMediaPipe = useCallback(async () => {
     try {
       addLog('MediaPipe Pose 모델 로드 시작', { version: MEDIAPIPE_POSE_VERSION });
-      setPose(createPose());
+      if (poseRef.current) {
+        void poseRef.current.close();
+      }
+      const nextPose = createPose();
+      poseRef.current = nextPose;
+      setPose(nextPose);
       addLog('MediaPipe Pose 모델 로드 완료');
     } catch (error) {
       addLog('MediaPipe 모델 로드 실패', { error: String(error) });
@@ -253,9 +265,18 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
         }
       }
 
+      if (!mountedRef.current) {
+        stream?.getTracks().forEach((track) => track.stop());
+        return;
+      }
+
       if (videoRef.current && stream) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        if (!mountedRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
         const track = stream.getVideoTracks()[0];
         addLog('스트림 시작', { label: track?.label, settings: track?.getSettings?.() });
         syncCanvasToVideo();
@@ -280,7 +301,12 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
 
   const resetPose = useCallback(() => {
     addLog('Pose 재초기화 시도');
-    setPose(createPose());
+    if (poseRef.current) {
+      void poseRef.current.close();
+    }
+    const nextPose = createPose();
+    poseRef.current = nextPose;
+    setPose(nextPose);
   }, [addLog, createPose]);
 
   const loop = useCallback(async () => {
@@ -322,11 +348,19 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
 
   useEffect(() => {
     void initializeMediaPipe();
+    return () => {
+      if (poseRef.current) {
+        void poseRef.current.close();
+        poseRef.current = null;
+      }
+    };
   }, [initializeMediaPipe]);
 
   useEffect(() => {
+    mountedRef.current = true;
     void startCamera();
     return () => {
+      mountedRef.current = false;
       stopCamera();
     };
   }, [startCamera, stopCamera]);
@@ -433,22 +467,26 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
           </CardContent>
         </Card>
 
-        <Button type="button" variant="outline" className="w-full" onClick={() => setDebugOpen((prev) => !prev)}>
-          <Bug className="size-4" />
-          {debugOpen ? '로그 닫기' : '로그 열기'}
-        </Button>
-        {debugOpen && (
-          <Card className="border-slate-200 bg-slate-950 text-slate-100">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-sm">
-                <RotateCcw className="size-4" />
-                디버그 로그
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs leading-5">{logs.join('\n')}</pre>
-            </CardContent>
-          </Card>
+        {import.meta.env.DEV && (
+          <>
+            <Button type="button" variant="outline" className="w-full" onClick={() => setDebugOpen((prev) => !prev)}>
+              <Bug className="size-4" />
+              {debugOpen ? '로그 닫기' : '로그 열기'}
+            </Button>
+            {debugOpen && (
+              <Card className="border-slate-200 bg-slate-950 text-slate-100">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2 text-sm">
+                    <RotateCcw className="size-4" />
+                    디버그 로그
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <pre className="max-h-64 overflow-auto whitespace-pre-wrap text-xs leading-5">{logs.join('\n')}</pre>
+                </CardContent>
+              </Card>
+            )}
+          </>
         )}
       </div>
     </section>

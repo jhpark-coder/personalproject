@@ -60,9 +60,8 @@ const BodyData: React.FC = () => {
     setError(null);
 
     try {
-      const currentPeriod = activeTabs.muscle || activeTabs.bodyFat || activeTabs.weight || 'daily';
       const response = await authFetch(
-        `${API_ENDPOINTS.MYPAGE_TRENDS(userId)}?period=${currentPeriod}`,
+        `${API_ENDPOINTS.MYPAGE_TRENDS(userId)}?period=daily`,
         {
           headers: {
             'Content-Type': 'application/json',
@@ -85,7 +84,7 @@ const BodyData: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [activeTabs.bodyFat, activeTabs.muscle, activeTabs.weight, getUserId, showToast]);
+  }, [getUserId, showToast]);
 
   useEffect(() => {
     const userId = getUserId();

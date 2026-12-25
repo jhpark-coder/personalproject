@@ -64,6 +64,10 @@ const Settings: React.FC = () => {
           'Content-Type': 'application/json',
         },
       });
+      if (!response.ok) {
+        setCalendarStatus({ connected: false, provider: 'google', lastSync: null });
+        return;
+      }
       const data = await response.json();
       if (data.success) {
         setCalendarStatus(data.status);
@@ -91,13 +95,15 @@ const Settings: React.FC = () => {
         },
       });
       const data = await response.json();
-      if (data.success) {
+      if (response.ok && data.success) {
         window.location.href = data.authUrl;
       } else {
         logger.error('캘린더 연동 시작 실패:', data.message);
+        alert(data.message || 'Google Calendar 연동을 시작할 수 없습니다.');
       }
     } catch (error) {
       logger.error('캘린더 연동 실패:', error);
+      alert('Google Calendar 연동 중 오류가 발생했습니다.');
     } finally {
       setIsConnecting(false);
     }
@@ -113,11 +119,14 @@ const Settings: React.FC = () => {
       });
 
       const data = await response.json();
-      if (data.success) {
+      if (response.ok && data.success) {
         setCalendarStatus({ connected: false, provider: 'google', lastSync: null });
+      } else {
+        alert(data.message || 'Google Calendar 연결 해제에 실패했습니다.');
       }
     } catch (error) {
       logger.error('캘린더 연결 해제 실패:', error);
+      alert('Google Calendar 연결 해제 중 오류가 발생했습니다.');
     }
   };
 

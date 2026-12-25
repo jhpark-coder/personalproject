@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { CalendarDays, CheckCircle2, Clock, Eye, EyeOff, Loader2, Lock, Mail, MessageSquareText, Phone, UserRound } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import Modal from './Modal';
 import { API_ENDPOINTS } from '../config/api';
 import {
@@ -36,6 +36,7 @@ type ModalState = {
 };
 
 const SignupForm: React.FC = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     email: '',
     password: '',
@@ -396,7 +397,7 @@ const SignupForm: React.FC = () => {
 
       const data = await response.json();
 
-      if (data.success) {
+      if (response.ok && data.success) {
         showModal('회원가입 완료', '회원가입이 완료되었습니다!', 'success');
 
         clearOnboardingFlags();
@@ -404,7 +405,7 @@ const SignupForm: React.FC = () => {
         setCurrentProvider('local');
 
         setTimeout(() => {
-          window.location.href = '/login';
+          navigate('/login', { replace: true });
         }, 1500);
       } else {
         showModal('회원가입 실패', data.message || '회원가입에 실패했습니다.', 'error');

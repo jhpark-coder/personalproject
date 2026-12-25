@@ -42,10 +42,12 @@ export interface ExdbExerciseDetail extends ExdbExerciseSummary {
   instructions?: string[];
 }
 
+import { authFetch } from '../shared/lib/http';
+
 // 서버 캐시 조회
 export async function getKoInstructions(exerciseId: string): Promise<string[] | null> {
   try {
-    const res = await fetch(`/api/exercises/instructions/${encodeURIComponent(exerciseId)}`);
+    const res = await authFetch(`/api/exercises/instructions/${encodeURIComponent(exerciseId)}`);
     if (!res.ok) return null;
     const json = await res.json();
     return json?.data || null;
@@ -57,7 +59,7 @@ export async function getKoInstructions(exerciseId: string): Promise<string[] | 
 // 서버 저장
 export async function saveKoInstructions(exerciseId: string, instructionsKo: string[], nameKo?: string): Promise<boolean> {
   try {
-    const res = await fetch(`/api/exercises/instructions`, {
+    const res = await authFetch(`/api/exercises/instructions`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ exerciseId, nameKo, instructionsKo })

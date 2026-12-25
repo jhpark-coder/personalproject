@@ -144,7 +144,7 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
     const hours = date.getHours();
     const minutes = date.getMinutes();
     const ampm = hours >= 12 ? '오후' : '오전';
-    const displayHours = hours > 12 ? hours - 12 : hours;
+    const displayHours = hours % 12 === 0 ? 12 : hours % 12;
     return `${ampm} ${displayHours}:${minutes.toString().padStart(2, '0')}`;
   };
 

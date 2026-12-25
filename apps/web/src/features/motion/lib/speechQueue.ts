@@ -25,7 +25,11 @@ export class SpeechQueueController {
   private processing = false;
   private generation = 0;
 
-  constructor(private readonly engine: SpeechEngine) {}
+  private readonly engine: SpeechEngine;
+
+  constructor(engine: SpeechEngine) {
+    this.engine = engine;
+  }
 
   enqueue(task: SpeechTask): boolean {
     const channel = task.channel ?? 'feedback';

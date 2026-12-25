@@ -131,3 +131,19 @@ export const createNotification = async (payload: CreateNotificationPayload) => 
     body: JSON.stringify(payload),
   });
 };
+
+export interface BroadcastNotificationPayload {
+  senderUserId: number;
+  targetUserIds: number[];
+  message: string;
+  type: string;
+  category: string;
+}
+
+export const broadcastNotification = async (payload: BroadcastNotificationPayload) => {
+  return authFetch(API_ENDPOINTS.BROADCAST_NOTIFICATION, {
+    method: 'POST',
+    headers: authHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload),
+  });
+};

@@ -3,6 +3,7 @@ import { ArrowLeft, Save } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import NavigationBar from '../NavigationBar';
 import { useUser } from '../../context/UserContext';
+import { API_ENDPOINTS } from '../../config/api';
 import { authFetch } from '../../shared/lib/http';
 import { logger } from '../../shared/lib/logger';
 import { Button } from '../ui/button';
@@ -18,11 +19,19 @@ interface BodyRecordPayload {
   notes?: string;
 }
 
+const getLocalDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
 const BodyRecordForm: React.FC = () => {
   const navigate = useNavigate();
   const { user } = useUser();
   const [form, setForm] = useState({
-    measureDate: new Date().toISOString().split('T')[0],
+    measureDate: getLocalDateString(),
     weight: '',
     bodyFatPercentage: '',
     muscleMass: '',
@@ -36,8 +45,9 @@ const BodyRecordForm: React.FC = () => {
   };
 
   const onSubmit = async () => {
-    if (!form.weight.trim()) {
-      alert('체중을 입력해주세요.');
+    const parsedWeight = parseFloat(form.weight);
+    if (!form.weight.trim() || !Number.isFinite(parsedWeight) || parsedWeight <= 0) {
+      alert('유효한 체중(0보다 큰 숫자)을 입력해주세요.');
       return;
     }
     const userId = user?.id;
@@ -45,17 +55,33 @@ const BodyRecordForm: React.FC = () => {
       alert('로그인이 필요합니다.');
       return;
     }
+
+    const payload: BodyRecordPayload = {
+      measureDate: form.measureDate,
+      weight: parsedWeight,
+    };
+
+    if (form.bodyFatPercentage.trim()) {
+      const parsedBodyFat = parseFloat(form.bodyFatPercentage);
+      if (!Number.isFinite(parsedBodyFat) || parsedBodyFat < 0 || parsedBodyFat > 100) {
+        alert('체지방률은 0~100 사이의 숫자로 입력해주세요.');
+        return;
+      }
+      payload.bodyFatPercentage = parsedBodyFat;
+    }
+    if (form.muscleMass.trim()) {
+      const parsedMuscle = parseFloat(form.muscleMass);
+      if (!Number.isFinite(parsedMuscle) || parsedMuscle <= 0) {
+        alert('근육량은 0보다 큰 숫자로 입력해주세요.');
+        return;
+      }
+      payload.muscleMass = parsedMuscle;
+    }
+    if (form.notes.trim()) payload.notes = form.notes.trim();
+
     setSubmitting(true);
     try {
-      const payload: BodyRecordPayload = {
-        measureDate: form.measureDate,
-        weight: parseFloat(form.weight),
-      };
-      if (form.bodyFatPercentage) payload.bodyFatPercentage = parseFloat(form.bodyFatPercentage);
-      if (form.muscleMass) payload.muscleMass = parseFloat(form.muscleMass);
-      if (form.notes) payload.notes = form.notes;
-
-      const res = await authFetch(`/api/body-records/${userId}`, {
+      const res = await authFetch(`${API_ENDPOINTS.BACKEND_URL}/api/body-records/${userId}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

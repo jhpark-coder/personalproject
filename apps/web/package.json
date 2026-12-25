@@ -5,20 +5,19 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc && vite build",
+    "build": "tsc -b && vite build",
     "lint": "eslint .",
     "preview": "vite preview",
     "dev:mobile": "vite --host 0.0.0.0",
     "test": "vitest run src",
     "test:watch": "vitest src",
-    "test:e2e": "cross-env VITE_CHAT_SERVER_URL=http://127.0.0.1:4010 npm run build && playwright test"
+    "test:e2e": "cross-env VITE_CHAT_SERVER_URL=http://127.0.0.1:4010 VITE_ENABLE_TEST_ROUTES=true npm run build && playwright test"
   },
   "dependencies": {
     "@mediapipe/pose": "^0.5.1675469404",
     "@radix-ui/react-slot": "^1.2.4",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "firebase": "^12.0.0",
     "lucide-react": "^0.535.0",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",

@@ -28,9 +28,12 @@ const RecordsRoom: React.FC = () => {
   const [data, setData] = useState<RecordsSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadTick, setReloadTick] = useState(0);
 
   useEffect(() => {
     const fetchData = async () => {
+      setLoading(true);
+      setError(null);
       try {
         const userId = user?.id;
         if (!userId) throw new Error('로그인이 필요합니다.');
@@ -54,7 +57,7 @@ const RecordsRoom: React.FC = () => {
       }
     };
     void fetchData();
-  }, [user?.id]);
+  }, [user?.id, reloadTick]);
 
   if (loading) {
     return (
@@ -78,7 +81,10 @@ const RecordsRoom: React.FC = () => {
     return (
       <Page>
         <PageMain>
-          <ErrorState message={error || '기록 데이터를 찾을 수 없습니다.'} onRetry={() => navigate(-1)} />
+          <ErrorState
+            message={error || '기록 데이터를 찾을 수 없습니다.'}
+            onRetry={() => setReloadTick((prev) => prev + 1)}
+          />
         </PageMain>
       </Page>
     );

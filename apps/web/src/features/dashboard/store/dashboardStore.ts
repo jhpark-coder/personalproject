@@ -45,6 +45,7 @@ interface DashboardState {
   loadDashboardData: () => Promise<void>;
   dismissRecommendation: () => void;
   resetRecommendation: () => void;
+  resetDashboard: () => void;
 }
 
 export const useDashboardStore = create<DashboardState>((set) => ({
@@ -99,4 +100,13 @@ export const useDashboardStore = create<DashboardState>((set) => ({
 
   dismissRecommendation: () => set({ recommendationVisible: false }),
   resetRecommendation: () => set({ recommendationVisible: true }),
+  resetDashboard: () =>
+    set({
+      workoutData: null,
+      goalData: null,
+      recommendationData: null,
+      isLoading: false,
+      error: null,
+      recommendationVisible: true,
+    }),
 }));

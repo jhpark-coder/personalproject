@@ -3,6 +3,7 @@ import { Activity, BarChart3, Bell, CheckCheck, Dumbbell, Inbox, Mail, Search, S
 import { useUser } from '../context/UserContext';
 import NavigationBar from './NavigationBar';
 import {
+  broadcastNotification,
   createNotification,
   fetchAllUserIds,
   fetchNotifications,
@@ -83,20 +84,28 @@ const NotificationCenter: React.FC = () => {
   const [searching, setSearching] = useState(false);
   const [selectedUser, setSelectedUser] = useState<SimpleUser | null>(null);
   const [messageInput, setMessageInput] = useState('');
-  const notificationPermission = canUseBrowserNotifications() ? window.Notification.permission : 'denied';
+  const [notificationPermission, setNotificationPermission] = useState<NotificationPermission>(
+    canUseBrowserNotifications() ? window.Notification.permission : 'denied',
+  );
 
-  const loadNotifications = useCallback(async () => {
+  const loadNotifications = useCallback(async (silent = false) => {
     if (!user?.id) return;
 
     try {
-      setLoading(true);
+      if (!silent) {
+        setLoading(true);
+      }
       setError(null);
       const fetchedNotifications = await fetchNotifications(user.id);
       setNotifications((prev) => mergeNotifications(prev, fetchedNotifications));
     } catch (err) {
-      setError(err instanceof Error ? err.message : '알림을 불러오는데 실패했습니다.');
+      if (!silent) {
+        setError(err instanceof Error ? err.message : '알림을 불러오는데 실패했습니다.');
+      }
     } finally {
-      setLoading(false);
+      if (!silent) {
+        setLoading(false);
+      }
     }
   }, [user?.id]);
 
@@ -143,10 +152,10 @@ const NotificationCenter: React.FC = () => {
   });
 
   useEffect(() => {
-    void loadNotifications();
+    void loadNotifications(false);
 
     const interval = setInterval(() => {
-      void loadNotifications();
+      void loadNotifications(true);
     }, 30000);
 
     return () => {
@@ -161,6 +170,7 @@ const NotificationCenter: React.FC = () => {
   const requestNotificationPermission = async () => {
     if (canUseBrowserNotifications() && window.Notification.permission === 'default') {
       const permission = await window.Notification.requestPermission();
+      setNotificationPermission(permission);
       logger.debug(permission === 'granted' ? '브라우저 알림 권한 허용됨' : '브라우저 알림 권한 거부됨');
     }
   };
@@ -216,21 +226,21 @@ const NotificationCenter: React.FC = () => {
 
       const senderUserId = user?.id || 0;
       const message = messageInput.trim();
-      const payloads = users.map((targetUser) => ({
+      const targetUserIds = users.map((targetUser) => targetUser.id);
+      const response = await broadcastNotification({
         senderUserId,
-        targetUserId: targetUser.id,
+        targetUserIds,
         message,
         type: 'admin_message',
-        category: 'ADMIN' as const,
-      }));
+        category: 'ADMIN',
+      });
 
-      const results = await Promise.allSettled(payloads.map((payload) => createNotification(payload)));
-      const success = results.filter(
-        (result): result is PromiseFulfilledResult<Response> => result.status === 'fulfilled' && result.value.ok,
-      ).length;
+      if (!response.ok) {
+        throw new Error(`전체 발송 실패 (${response.status})`);
+      }
 
       setMessageInput('');
-      alert(`전체 발송 완료: ${success}/${payloads.length}`);
+      alert(`전체 발송 완료: ${targetUserIds.length}명`);
     } catch (e: unknown) {
       alert(e instanceof Error ? e.message : '전체 발송 실패');
     }

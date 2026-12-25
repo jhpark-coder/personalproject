@@ -122,6 +122,12 @@ const ExerciseInformation: React.FC = () => {
         // 백엔드 카테고리 필터 사용
         params.append('category', selectedBodyPart);
       }
+      if (selectedMuscle) {
+        params.append('muscle', selectedMuscle);
+      }
+      if (intensity) {
+        params.append('intensity', intensity);
+      }
       params.append('page', (currentPage + 1).toString());
       params.append('size', '10');
 
@@ -149,7 +155,7 @@ const ExerciseInformation: React.FC = () => {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [currentPage, hasNext, isLoadingMore, loading, searchTerm, selectedBodyPart]);
+  }, [currentPage, hasNext, intensity, isLoadingMore, loading, searchTerm, selectedBodyPart, selectedMuscle]);
 
   const handleScroll = useCallback(() => {
     if (isLoadingMore || loading || !hasNext) return;
@@ -267,7 +273,13 @@ const ExerciseInformation: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const isInitialBodyPartEffect = React.useRef(true);
+
   useEffect(() => {
+    if (isInitialBodyPartEffect.current) {
+      isInitialBodyPartEffect.current = false;
+      return;
+    }
     if (selectedBodyPart === '' && searchTerm.trim() === '') {
       loadExercises();
     } else {
