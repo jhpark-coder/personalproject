@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { attachLiveScreencastIfEnabled } from './liveScreencast';
 
 type NotificationPermissionState = 'default' | 'denied' | 'granted';
 
@@ -10,6 +11,7 @@ export const installNotificationMock = async (
   page: Page,
   options: InstallNotificationMockOptions = {},
 ) => {
+  await attachLiveScreencastIfEnabled(page);
   await page.addInitScript(({ permission }) => {
     const shown: Array<{ body?: string; title: string }> = [];
 
@@ -41,6 +43,7 @@ export const installNotificationMock = async (
 };
 
 export const installSpeechSynthesisMock = async (page: Page) => {
+  await attachLiveScreencastIfEnabled(page);
   await page.addInitScript(() => {
     type SpeechState = {
       cancelCount: number;

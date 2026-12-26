@@ -1,4 +1,5 @@
 import type { Page, Route } from '@playwright/test';
+import { attachLiveScreencastIfEnabled } from './liveScreencast';
 
 export interface MockUserProfile {
   age?: string;
@@ -41,6 +42,7 @@ export const mockProfileApi = async (
   page: Page,
   profile: MockUserProfile = defaultUserProfile,
 ) => {
+  await attachLiveScreencastIfEnabled(page);
   await page.route('**/api/auth/profile', async (route) => {
     await fulfillJson(route, {
       success: true,
@@ -53,6 +55,7 @@ export const installAuthenticatedSession = async (
   page: Page,
   profile: MockUserProfile = defaultUserProfile,
 ) => {
+  await attachLiveScreencastIfEnabled(page);
   await page.addInitScript(
     ({ provider }) => {
       window.localStorage.setItem('authSession', 'true');
