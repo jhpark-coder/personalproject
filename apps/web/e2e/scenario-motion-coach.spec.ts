@@ -30,6 +30,10 @@ test.describe('시나리오 10: 모션 코치 · 음성 안내 토글 및 운영
 
     await expect(page.getByText('운동 분석')).toBeVisible();
     await expect(page.getByText('음성 안내', { exact: true })).toBeVisible();
+    await expect(page.getByText('운동 시간')).toBeVisible();
+    await expect(page.getByText('예상 소모')).toBeVisible();
+    await expect(page.getByRole('button', { name: '운동 기록 저장' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: '초기화' })).toBeVisible();
 
     const voiceToggle = page.getByRole('button', { name: /음성 안내 (켜짐|꺼짐)/ });
     await expect(voiceToggle).toBeVisible();

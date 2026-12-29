@@ -69,6 +69,7 @@ export const API_ENDPOINTS = {
   
   // 운동정보 관련
   EXERCISES: `${backendUrl}/api/exercise-information`,
+  WORKOUT_RECORDS: (userId: string | number) => `${backendUrl}/api/workout-records/${userId}`,
   
   // 분석 데이터 관련
   BODY_DATA: `${backendUrl}/api/analytics/body`,

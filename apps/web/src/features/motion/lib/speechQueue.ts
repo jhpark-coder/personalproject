@@ -130,44 +130,61 @@ export const createBrowserSpeechEngine = (
   speechSynthesis: BrowserSpeechSynthesisLike,
   createUtterance: (text: string) => SpeechSynthesisUtterance = (text) =>
     new SpeechSynthesisUtterance(text),
-): SpeechEngine => ({
-  cancel() {
-    speechSynthesis.cancel();
-  },
-  getVoices() {
-    return speechSynthesis.getVoices().map((voice) => ({
-      name: voice.name,
-      lang: voice.lang,
-      default: voice.default,
-    }));
-  },
-  speak(text: string) {
-    return new Promise<void>((resolve, reject) => {
-      const utterance = createUtterance(text);
-      const voice = choosePreferredKoreanVoice(
-        speechSynthesis.getVoices().map((item) => ({
-          name: item.name,
-          lang: item.lang,
-          default: item.default,
-        })),
-      );
+): SpeechEngine => {
+  // Chromium GC로 인해 재생 중 utterance의 onend 콜백이 누락되는 현상 방지
+  let activeUtterance: SpeechSynthesisUtterance | null = null;
 
-      utterance.lang = voice?.lang ?? 'ko-KR';
-      utterance.rate = 1.02;
-      utterance.pitch = 1;
-      utterance.volume = 1;
+  return {
+    cancel() {
+      activeUtterance = null;
+      speechSynthesis.cancel();
+    },
+    getVoices() {
+      return speechSynthesis.getVoices().map((voice) => ({
+        name: voice.name,
+        lang: voice.lang,
+        default: voice.default,
+      }));
+    },
+    speak(text: string) {
+      return new Promise<void>((resolve, reject) => {
+        const utterance = createUtterance(text);
+        const voice = choosePreferredKoreanVoice(
+          speechSynthesis.getVoices().map((item) => ({
+            name: item.name,
+            lang: item.lang,
+            default: item.default,
+          })),
+        );
 
-      const browserVoice = speechSynthesis
-        .getVoices()
-        .find((item) => item.name === voice?.name && item.lang === voice?.lang);
-      if (browserVoice) {
-        utterance.voice = browserVoice;
-      }
+        utterance.lang = voice?.lang ?? 'ko-KR';
+        utterance.rate = 1.02;
+        utterance.pitch = 1;
+        utterance.volume = 1;
 
-      utterance.onend = () => resolve();
-      utterance.onerror = () => reject(new Error('speech_synthesis_failed'));
+        const browserVoice = speechSynthesis
+          .getVoices()
+          .find((item) => item.name === voice?.name && item.lang === voice?.lang);
+        if (browserVoice) {
+          utterance.voice = browserVoice;
+        }
 
-      speechSynthesis.speak(utterance);
-    });
-  },
-});
+        activeUtterance = utterance;
+        utterance.onend = () => {
+          if (activeUtterance === utterance) {
+            activeUtterance = null;
+          }
+          resolve();
+        };
+        utterance.onerror = () => {
+          if (activeUtterance === utterance) {
+            activeUtterance = null;
+          }
+          reject(new Error('speech_synthesis_failed'));
+        };
+
+        speechSynthesis.speak(utterance);
+      });
+    },
+  };
+};

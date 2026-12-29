@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Bug, Camera, Mic, MicOff, RotateCcw, Square } from 'lucide-react';
+import { Bug, Camera, CheckCircle2, Clock, Flame, Mic, MicOff, RotateCcw, Save, Square } from 'lucide-react';
 import { Pose } from '@mediapipe/pose';
 import {
   analyzeExercise,
@@ -12,10 +12,48 @@ import {
   type PoseLandmark,
 } from '../features/motion/lib/exerciseAnalysis';
 import { useMotionSpeechCoach } from '../features/motion/hooks/useMotionSpeechCoach';
+import { useUser } from '../context/UserContext';
+import { API_ENDPOINTS } from '../config/api';
+import { authFetch } from '../shared/lib/http';
+import { calculateCaloriesFromMets } from '../utils/calorieCalculator';
 import { logger } from '../shared/lib/logger';
 import { Badge } from './ui/badge';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
+
+const EXERCISE_METS: Record<ExerciseType, number> = {
+  squat: 5.0,
+  lunge: 5.0,
+  pushup: 4.5,
+  plank: 3.8,
+  calf_raise: 3.5,
+  bicep_curl: 3.5,
+  shoulder_press: 4.0,
+  lateral_raise: 3.5,
+  front_raise: 3.5,
+  jumping_jack: 8.0,
+  high_knee: 8.0,
+  mountain_climber: 8.0,
+  situp: 4.0,
+  crunch: 3.8,
+  deadlift: 6.0,
+  glute_bridge: 3.8,
+  tricep_dip: 4.0,
+};
+
+const formatElapsed = (seconds: number): string => {
+  const mins = Math.floor(seconds / 60);
+  const secs = seconds % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+};
+
+const getTodayLocalDate = (): string => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
 
 const MEDIAPIPE_POSE_VERSION = '0.5.1675469404';
 const SKELETON_CONNECTIONS: Array<[number, number]> = [
@@ -69,9 +107,13 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
     exerciseTypeRef.current = exerciseType;
   }, [exerciseType]);
 
+  const { user } = useUser();
   const [isDetecting, setIsDetecting] = useState(false);
   const [pose, setPose] = useState<Pose | null>(null);
   const [exerciseAnalysis, setExerciseAnalysis] = useState<ExerciseAnalysis>(initialAnalysis(exerciseType));
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [isSavingRecord, setIsSavingRecord] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [logs, setLogs] = useState<string[]>([]);
   const [debugOpen, setDebugOpen] = useState(false);
 
@@ -384,9 +426,103 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
   }, [syncCanvasToVideo]);
 
   useEffect(() => {
+    if (!isDetecting) return undefined;
+    const interval = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [isDetecting]);
+
+  useEffect(() => {
     stateRef.current = createExerciseState();
     setExerciseAnalysis((prev) => ({ ...prev, exerciseType, currentCount: 0 }));
+    setElapsedSeconds(0);
+    setSaveFeedback(null);
   }, [exerciseType]);
+
+  const userWeight = Number(user?.weight) > 0 ? Number(user?.weight) : 70;
+  const userHeight = Number(user?.height) > 0 ? Number(user?.height) : 170;
+  const userAge = Number(user?.age) > 0 ? Number(user?.age) : 25;
+  const userGender: 'male' | 'female' = user?.gender === 'female' ? 'female' : 'male';
+  const estimatedCalories =
+    elapsedSeconds > 0
+      ? calculateCaloriesFromMets(EXERCISE_METS[exerciseType], elapsedSeconds / 60, {
+          weight: userWeight,
+          height: userHeight,
+          age: userAge,
+          gender: userGender,
+        })
+      : 0;
+
+  const handleResetSession = () => {
+    stateRef.current = createExerciseState();
+    setExerciseAnalysis(initialAnalysis(exerciseType));
+    setElapsedSeconds(0);
+    setSaveFeedback(null);
+    speechCoach.stop();
+  };
+
+  const handleSaveWorkoutRecord = async () => {
+    if (!user?.id || isSavingRecord) return;
+    if (exerciseAnalysis.currentCount <= 0 && elapsedSeconds < 10) return;
+
+    setIsSavingRecord(true);
+    setSaveFeedback(null);
+    try {
+      const durationMinutes = Math.max(1, Math.round(elapsedSeconds / 60));
+      const calories = Math.max(
+        1,
+        calculateCaloriesFromMets(EXERCISE_METS[exerciseType], durationMinutes, {
+          weight: userWeight,
+          height: userHeight,
+          age: userAge,
+          gender: userGender,
+        }),
+      );
+
+      const response = await authFetch(API_ENDPOINTS.WORKOUT_RECORDS(user.id), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workoutDate: getTodayLocalDate(),
+          workoutType: EXERCISE_LABELS[exerciseType],
+          duration: durationMinutes,
+          calories,
+          intensity: 5,
+          difficulty: 'MODERATE',
+          sets: 1,
+          reps: exerciseAnalysis.currentCount,
+          notes: `AI 모션 코치 자동 기록 (${formatElapsed(elapsedSeconds)})`,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('운동 기록 저장에 실패했습니다.');
+      }
+
+      setSaveFeedback({
+        type: 'success',
+        text: `${EXERCISE_LABELS[exerciseType]} ${exerciseAnalysis.currentCount}회 (${durationMinutes}분, 약 ${calories}kcal) 기록을 저장했습니다.`,
+      });
+      if (speechCoach.isEnabled) {
+        speechCoach.enqueue({
+          text: '운동 기록이 저장되었습니다.',
+          channel: 'status',
+          dedupeMs: 1500,
+        });
+      }
+    } catch (error) {
+      logger.error('모션 코치 운동 기록 저장 실패:', error);
+      setSaveFeedback({
+        type: 'error',
+        text: error instanceof Error ? error.message : '운동 기록 저장 중 오류가 발생했습니다.',
+      });
+    } finally {
+      setIsSavingRecord(false);
+    }
+  };
+
+  const canSaveRecord = Boolean(user?.id) && (exerciseAnalysis.currentCount > 0 || elapsedSeconds >= 10);
 
   return (
     <section className="mx-auto grid w-full max-w-6xl gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -441,8 +577,49 @@ const MotionCoach: React.FC<MotionCoachProps> = ({ exerciseType = 'squat' }) => 
                 <div className="text-xs text-muted-foreground">신뢰도</div>
                 <div className="mt-1 text-sm font-semibold text-slate-950">{(exerciseAnalysis.confidence * 100).toFixed(1)}%</div>
               </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Clock className="size-3.5" />
+                  운동 시간
+                </div>
+                <div className="mt-1 text-sm font-semibold text-slate-950">{formatElapsed(elapsedSeconds)}</div>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-3">
+                <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                  <Flame className="size-3.5" />
+                  예상 소모
+                </div>
+                <div className="mt-1 text-sm font-semibold text-slate-950">{estimatedCalories} kcal</div>
+              </div>
             </div>
             <div className="rounded-lg border border-slate-200 p-3 text-sm leading-6 text-slate-700">{exerciseAnalysis.feedback}</div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                type="button"
+                className="flex-1"
+                onClick={() => void handleSaveWorkoutRecord()}
+                disabled={!canSaveRecord || isSavingRecord}
+              >
+                <Save className="size-4" />
+                {isSavingRecord ? '저장 중...' : '운동 기록 저장'}
+              </Button>
+              <Button type="button" variant="outline" onClick={handleResetSession} disabled={isSavingRecord}>
+                <RotateCcw className="size-4" />
+                초기화
+              </Button>
+            </div>
+            {saveFeedback && (
+              <div
+                className={`flex items-start gap-2 rounded-lg border p-3 text-xs leading-5 ${
+                  saveFeedback.type === 'success'
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
+                    : 'border-red-200 bg-red-50 text-red-700'
+                }`}
+              >
+                {saveFeedback.type === 'success' && <CheckCircle2 className="mt-0.5 size-4 shrink-0" />}
+                <span>{saveFeedback.text}</span>
+              </div>
+            )}
           </CardContent>
         </Card>
 

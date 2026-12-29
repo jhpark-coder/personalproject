@@ -67,6 +67,10 @@ export const useMotionSpeechCoach = ({
       previousExerciseRef.current = exerciseType;
       previousCountRef.current = analysis.currentCount;
       previousFeedbackRef.current = analysis.feedback;
+      if (feedbackTimerRef.current) {
+        clearTimeout(feedbackTimerRef.current);
+        feedbackTimerRef.current = null;
+      }
       controllerRef.current?.stop();
     }
   }, [analysis.currentCount, analysis.feedback, exerciseType]);
