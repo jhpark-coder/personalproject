@@ -122,30 +122,38 @@ public class UserService {
 
     @Transactional
     public User saveOrUpdateOAuth2User(String email, String name, String picture, String provider, String oauthId) {
+        String resolvedEmail = (email != null && !email.isBlank())
+            ? email.trim()
+            : provider + "_" + oauthId + "@oauth.local";
+        String resolvedName = (name != null && !name.isBlank()) ? name : resolvedEmail;
+
         Optional<User> userOptional = userRepository.findByOauthProviderAndOauthId(provider, oauthId);
         User user;
 
         if (userOptional.isPresent()) {
             user = userOptional.get();
-            user.setName(name);
+            user.setName(resolvedName);
             user.setProfileImage(picture);
         } else {
-            Optional<User> byEmail = userRepository.findByEmail(email);
-            if (byEmail.isPresent()) {
+            Optional<User> byEmail = (email != null && !email.isBlank())
+                ? userRepository.findByEmail(resolvedEmail)
+                : Optional.empty();
+            if (byEmail.isPresent()
+                    && (byEmail.get().getOauthProvider() == null || provider.equals(byEmail.get().getOauthProvider()))) {
                 user = byEmail.get();
                 user.setOauthProvider(provider);
                 user.setOauthId(oauthId);
                 user.setProfileImage(picture);
-                applyGoogleOAuthFields(user, email, name, picture, provider, oauthId);
+                applyGoogleOAuthFields(user, resolvedEmail, resolvedName, picture, provider, oauthId);
             } else {
                 user = new User();
-                user.setEmail(email);
-                user.setName(name);
+                user.setEmail(byEmail.isPresent() ? provider + "_" + oauthId + "@oauth.local" : resolvedEmail);
+                user.setName(resolvedName);
                 user.setProfileImage(picture);
                 user.setOauthProvider(provider);
                 user.setOauthId(oauthId);
                 user.setEmailVerified(true);
-                applyGoogleOAuthFields(user, email, name, picture, provider, oauthId);
+                applyGoogleOAuthFields(user, resolvedEmail, resolvedName, picture, provider, oauthId);
             }
         }
 

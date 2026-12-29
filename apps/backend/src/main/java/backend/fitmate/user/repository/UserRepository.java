@@ -2,6 +2,8 @@ package backend.fitmate.user.repository;
 
 import java.util.Optional;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -54,4 +56,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
      * OAuth2 제공자로 사용자 조회
      */
     Optional<User> findByOauthProvider(String oauthProvider);
+
+    Page<User> findByEmailContainingIgnoreCaseOrNameContainingIgnoreCase(
+        String email, String name, Pageable pageable);
 } 

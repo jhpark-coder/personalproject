@@ -127,8 +127,18 @@ public class CalendarController {
     }
 
     @GetMapping("/start-google-auth")
-    public void startGoogleAuthDirect(HttpServletResponse response) throws IOException {
-        response.sendRedirect(backendUrl + "/oauth2/authorization/google");
+    public void startGoogleAuthDirect(HttpServletRequest request, HttpServletResponse response) throws IOException {
+        if (isAuthenticated()) {
+            try {
+                Long userId = getUserIdFromAuthentication(SecurityContextHolder.getContext().getAuthentication());
+                String nonce = UUID.randomUUID().toString();
+                redisTemplate.opsForValue().set("calendar_linking_nonce:" + nonce, userId.toString(), 300, java.util.concurrent.TimeUnit.SECONDS);
+                jwtCookieService.addCalendarLinkingCookie(response, nonce);
+            } catch (Exception e) {
+                log.warn("Failed to bind calendar linking nonce on direct auth redirect.", e);
+            }
+        }
+        response.sendRedirect(resolveExternalBaseUrl(request) + "/oauth2/authorization/google");
     }
 
     @PostMapping("/link-google-to-naver")

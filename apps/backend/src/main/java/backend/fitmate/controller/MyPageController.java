@@ -63,7 +63,7 @@ public class MyPageController {
             if (userOpt.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
-            dashboardData.put("user", userOpt.get());
+            dashboardData.put("user", toSafeUserSummary(userOpt.get()));
 
             // 최근 30일 기간 설정
             LocalDate endDate = LocalDate.now();
@@ -283,7 +283,7 @@ public class MyPageController {
             if (userOpt.isEmpty()) {
                 return ResponseEntity.notFound().build();
             }
-            report.put("user", userOpt.get());
+            report.put("user", toSafeUserSummary(userOpt.get()));
 
             // 기간 정보
             report.put("analysisPeriod", Map.of(
@@ -448,21 +448,12 @@ public class MyPageController {
             return ResponseEntity.status(403).body(response);
         }
 
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize);
 
-        // 간단한 검색: 이메일 또는 이름에 q가 포함되는 사용자
-        Page<User> resultPage;
-        if (!StringUtils.hasText(q)) {
-            resultPage = userRepository.findAll(pageable);
-        } else {
-            // repository에 동적 메소드가 없으므로 메모리 필터링 (데이터가 많아지면 Specification/Query 필요)
-            Page<User> all = userRepository.findAll(pageable);
-            List<User> filtered = all.getContent().stream()
-                .filter(u -> (u.getEmail() != null && u.getEmail().toLowerCase().contains(q.toLowerCase()))
-                          || (u.getName() != null && u.getName().toLowerCase().contains(q.toLowerCase())))
-                .collect(Collectors.toList());
-            resultPage = new org.springframework.data.domain.PageImpl<>(filtered, pageable, filtered.size());
-        }
+        Page<User> resultPage = StringUtils.hasText(q)
+            ? userRepository.findByEmailContainingIgnoreCaseOrNameContainingIgnoreCase(q.trim(), q.trim(), pageable)
+            : userRepository.findAll(pageable);
 
         List<Map<String, Object>> content = resultPage.getContent().stream().map(u -> {
             Map<String, Object> m = new HashMap<>();
@@ -481,5 +472,21 @@ public class MyPageController {
         body.put("totalPages", resultPage.getTotalPages());
         body.put("success", true);
         return ResponseEntity.ok(body);
+    }
+
+    private Map<String, Object> toSafeUserSummary(User user) {
+        Map<String, Object> summary = new HashMap<>();
+        summary.put("id", user.getId());
+        summary.put("email", user.getEmail());
+        summary.put("name", user.getName());
+        summary.put("nickname", user.getNickname());
+        summary.put("height", user.getHeight());
+        summary.put("weight", user.getWeight());
+        summary.put("age", user.getAge());
+        summary.put("gender", user.getGender());
+        summary.put("goal", user.getGoal());
+        summary.put("experience", user.getExperience());
+        summary.put("profileImage", user.getProfileImage());
+        return summary;
     }
 }

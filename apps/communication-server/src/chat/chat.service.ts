@@ -19,6 +19,7 @@ type ChatMessageWithAdminFlag = ChatMessageDto & { isAdmin?: boolean };
 @Injectable()
 export class ChatService {
   private onlineUsers: Map<string, OnlineUser> = new Map();
+  private userSockets: Map<string, Set<string>> = new Map();
   private readonly logger = new Logger(ChatService.name);
 
   constructor(
@@ -52,6 +53,7 @@ export class ChatService {
           ],
         })
         .sort({ timestamp: 1 })
+        .limit(200)
         .exec();
 
       this.logger.debug(`Chat history loaded: count=${history.length}`);
@@ -79,6 +81,7 @@ export class ChatService {
       const messages = await this.chatMessageModel
         .find()
         .sort({ timestamp: 1 })
+        .limit(200)
         .exec();
       return messages.map((doc) => doc.toObject() as ChatMessageDto);
     } catch (error) {
@@ -110,10 +113,17 @@ export class ChatService {
   }
 
   addOnlineUser(username: string, socketId: string): void {
+    let sockets = this.userSockets.get(username);
+    if (!sockets) {
+      sockets = new Set<string>();
+      this.userSockets.set(username, sockets);
+    }
+    sockets.add(socketId);
+
     const user: OnlineUser = {
       username,
       socketId,
-      joinedAt: new Date(),
+      joinedAt: this.onlineUsers.get(username)?.joinedAt || new Date(),
       lastActivity: new Date(),
     };
 
@@ -121,10 +131,22 @@ export class ChatService {
   }
 
   removeOnlineUser(username: string): void {
+    this.userSockets.delete(username);
     this.onlineUsers.delete(username);
   }
 
   removeOnlineUserBySocketId(socketId: string): string | null {
+    for (const [username, sockets] of this.userSockets.entries()) {
+      if (sockets.has(socketId)) {
+        sockets.delete(socketId);
+        if (sockets.size === 0) {
+          this.userSockets.delete(username);
+          this.onlineUsers.delete(username);
+          return username;
+        }
+        return null;
+      }
+    }
     for (const [username, user] of this.onlineUsers.entries()) {
       if (user.socketId === socketId) {
         this.onlineUsers.delete(username);
@@ -160,9 +182,17 @@ export class ChatService {
 
   async getAllChatUsers(): Promise<string[]> {
     try {
-      const users = await this.chatMessageModel.distinct('sender').exec();
-      this.logger.debug(`Chat users loaded: count=${users.length}`);
-      return users;
+      const users = (await this.chatMessageModel
+        .distinct('sender')
+        .exec()) as string[];
+      const customerUsers = users.filter(
+        (u) =>
+          typeof u === 'string' &&
+          !u.startsWith('관리자') &&
+          !u.toLowerCase().includes('admin'),
+      );
+      this.logger.debug(`Chat users loaded: count=${customerUsers.length}`);
+      return customerUsers;
     } catch (error) {
       this.logger.error(
         'Chat user lookup failed.',

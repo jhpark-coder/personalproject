@@ -270,11 +270,19 @@ const MemberForm: React.FC = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 text-sm">
-              <button type="button" className="font-semibold text-muted-foreground hover:text-primary">
+              <button
+                type="button"
+                className="font-semibold text-muted-foreground hover:text-primary"
+                onClick={() => showModal('비밀번호 찾기', '비밀번호 재설정은 고객지원 채널을 통해 본인 확인 후 도와드립니다.', 'info')}
+              >
                 비밀번호 찾기
               </button>
               <span className="text-border">|</span>
-              <button type="button" className="font-semibold text-muted-foreground hover:text-primary">
+              <button
+                type="button"
+                className="font-semibold text-muted-foreground hover:text-primary"
+                onClick={() => showModal('아이디 찾기', '가입 시 등록한 이메일 주소가 아이디입니다. 확인이 필요하면 고객지원으로 문의해주세요.', 'info')}
+              >
                 아이디 찾기
               </button>
               <span className="text-border">|</span>

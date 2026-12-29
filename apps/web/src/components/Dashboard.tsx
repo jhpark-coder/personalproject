@@ -201,7 +201,7 @@ const Dashboard: React.FC = () => {
                   </div>
                 </div>
               </div>
-              <Button variant="ghost" size="icon" aria-label="목표 메뉴">
+              <Button variant="ghost" size="icon" aria-label="목표 메뉴" onClick={() => navigate('/profile')}>
                 <MoreHorizontal size={19} />
               </Button>
             </CardHeader>
@@ -231,7 +231,7 @@ const Dashboard: React.FC = () => {
                   {workoutData?.comparison || '최근 기록이 쌓이면 변화가 표시됩니다.'}
                 </CardDescription>
               </div>
-              <Button variant="outline" size="icon" aria-label="운동량 상세 보기">
+              <Button variant="outline" size="icon" aria-label="운동량 상세 보기" onClick={() => navigate('/analytics/stats')}>
                 <ArrowRight size={18} />
               </Button>
             </CardHeader>

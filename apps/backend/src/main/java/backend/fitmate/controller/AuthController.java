@@ -211,12 +211,16 @@ public class AuthController {
             String age = basicInfoRequest.get("age");
             String gender = basicInfoRequest.get("gender");
             String phoneNumber = basicInfoRequest.get("phoneNumber");
+            String experience = basicInfoRequest.get("experience");
+            String goal = basicInfoRequest.get("goal");
 
             if (height != null) user.setHeight(height);
             if (weight != null) user.setWeight(weight);
             if (age != null) user.setAge(age);
             if (gender != null) user.setGender(gender);
             if (phoneNumber != null) user.setPhoneNumber(phoneNumber);
+            if (experience != null && !experience.isBlank()) user.setExperience(experience.trim());
+            if (goal != null && !goal.isBlank()) user.setGoal(goal.trim());
 
             userService.save(user);
 

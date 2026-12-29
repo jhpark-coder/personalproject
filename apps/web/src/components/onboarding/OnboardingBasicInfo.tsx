@@ -331,24 +331,36 @@ const OnboardingBasicInfo: React.FC = () => {
     const formErrors = validateForm();
     setErrors(formErrors);
 
-    if (Object.keys(formErrors).length !== 0 || !hasAuthSession()) return;
+    if (Object.keys(formErrors).length !== 0) return;
+    if (!hasAuthSession()) {
+      showModal('로그인 필요', '기본 정보를 저장하려면 먼저 로그인해 주세요.', 'error');
+      return;
+    }
 
     try {
+      const experience = localStorage.getItem('userExperience') || undefined;
+      const goal = localStorage.getItem('userGoal') || undefined;
       const response = await authFetch(API_ENDPOINTS.UPDATE_BASIC_INFO, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          ...(experience ? { experience } : {}),
+          ...(goal ? { goal } : {}),
+        }),
       });
 
       if (response.ok) {
         navigate('/onboarding/complete');
       } else {
         logger.error('기본 정보 저장 실패');
+        showModal('저장 실패', '기본 정보를 저장하지 못했습니다. 다시 시도해주세요.', 'error');
       }
     } catch (error) {
       logger.error('기본 정보 저장 중 오류:', error);
+      showModal('저장 실패', '네트워크 오류가 발생했습니다. 다시 시도해주세요.', 'error');
     }
   };
 
@@ -447,7 +459,7 @@ const OnboardingBasicInfo: React.FC = () => {
                   <option value="">선택하세요</option>
                   <option value="male">남성</option>
                   <option value="female">여성</option>
-                  <option value="other">기타</option>
+                  <option value="none">선택안함</option>
                 </select>
                 {errors.gender && <span className="text-xs font-medium text-red-600">{errors.gender}</span>}
               </label>

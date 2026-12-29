@@ -101,7 +101,9 @@ describe('ChatService', () => {
 
       mockChatMessageModel.find = jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockHistory),
+          limit: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(mockHistory),
+          }),
         }),
       });
 
@@ -130,7 +132,9 @@ describe('ChatService', () => {
 
       mockChatMessageModel.find = jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockHistory),
+          limit: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(mockHistory),
+          }),
         }),
       });
 
@@ -162,7 +166,9 @@ describe('ChatService', () => {
 
       mockChatMessageModel.find = jest.fn().mockReturnValue({
         sort: jest.fn().mockReturnValue({
-          exec: jest.fn().mockResolvedValue(mockMessages),
+          limit: jest.fn().mockReturnValue({
+            exec: jest.fn().mockResolvedValue(mockMessages),
+          }),
         }),
       });
 

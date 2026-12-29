@@ -112,11 +112,15 @@ export default function DietPage() {
   const [saving, setSaving] = useState(false);
   const [photoLoading, setPhotoLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const loadRequestIdRef = React.useRef(0);
+  const searchRequestIdRef = React.useRef(0);
+  const deletingIdsRef = React.useRef<Set<number>>(new Set());
 
   const userId = user?.id ?? 0;
 
   const loadDiet = useCallback(async () => {
     if (!userId) return;
+    const requestId = ++loadRequestIdRef.current;
     try {
       setLoading(true);
       setError(null);
@@ -124,13 +128,17 @@ export default function DietPage() {
         getDietSummary(userId, selectedDate),
         getDietGoal(userId),
       ]);
+      if (requestId !== loadRequestIdRef.current) return;
       setSummary(nextSummary);
       setGoal(nextGoal);
     } catch (err) {
+      if (requestId !== loadRequestIdRef.current) return;
       logger.error('Diet load failed', err);
       setError('식단 정보를 불러오지 못했습니다.');
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestIdRef.current) {
+        setLoading(false);
+      }
     }
   }, [selectedDate, userId]);
 
@@ -149,9 +157,11 @@ export default function DietPage() {
   }, [goal]);
 
   useEffect(() => {
+    const requestId = ++searchRequestIdRef.current;
     const controller = window.setTimeout(async () => {
       try {
         const results = await searchFoods(foodQuery);
+        if (requestId !== searchRequestIdRef.current) return;
         setFoods(results);
       } catch (err) {
         logger.error('Food search failed', err);
@@ -251,8 +261,26 @@ export default function DietPage() {
     if (!userId) return;
 
     const calories = numberOrUndefined(entryForm.calories);
-    if (!selectedFood && (!entryForm.foodName.trim() || calories === undefined)) {
-      setError('직접 입력 음식은 이름과 칼로리가 필요합니다.');
+    const servingMultiplier = numberOrUndefined(entryForm.servingMultiplier) ?? 1;
+    const servingGrams = numberOrUndefined(entryForm.servingGrams);
+    const protein = numberOrUndefined(entryForm.protein);
+    const carbs = numberOrUndefined(entryForm.carbs);
+    const fat = numberOrUndefined(entryForm.fat);
+
+    if (servingMultiplier <= 0) {
+      setError('섭취 배율은 0보다 커야 합니다.');
+      return;
+    }
+    if (servingGrams !== undefined && servingGrams <= 0) {
+      setError('섭취량(g)은 0보다 커야 합니다.');
+      return;
+    }
+    if (!selectedFood && (!entryForm.foodName.trim() || calories === undefined || calories < 0)) {
+      setError('직접 입력 음식은 이름과 0 이상의 칼로리가 필요합니다.');
+      return;
+    }
+    if (!selectedFood && ((protein !== undefined && protein < 0) || (carbs !== undefined && carbs < 0) || (fat !== undefined && fat < 0))) {
+      setError('영양소 값은 0 이상이어야 합니다.');
       return;
     }
 
@@ -264,12 +292,12 @@ export default function DietPage() {
         foodName: selectedFood?.name ?? entryForm.foodName.trim(),
         mealType: entryForm.mealType,
         eatenAt: `${selectedDate}T${entryForm.time || '12:00'}:00`,
-        servingMultiplier: numberOrUndefined(entryForm.servingMultiplier) ?? 1,
-        servingGrams: numberOrUndefined(entryForm.servingGrams),
+        servingMultiplier,
+        servingGrams,
         calories: selectedFood ? undefined : calories,
-        protein: selectedFood ? undefined : numberOrUndefined(entryForm.protein),
-        carbs: selectedFood ? undefined : numberOrUndefined(entryForm.carbs),
-        fat: selectedFood ? undefined : numberOrUndefined(entryForm.fat),
+        protein: selectedFood ? undefined : protein,
+        carbs: selectedFood ? undefined : carbs,
+        fat: selectedFood ? undefined : fat,
         memo: entryForm.memo.trim() || undefined,
       });
       setEntryForm(initialEntryForm);
@@ -353,7 +381,8 @@ export default function DietPage() {
   };
 
   const handleDeleteEntry = async (entryId: number) => {
-    if (!userId) return;
+    if (!userId || deletingIdsRef.current.has(entryId)) return;
+    deletingIdsRef.current.add(entryId);
     try {
       setError(null);
       await deleteDietEntry(userId, entryId);
@@ -361,6 +390,8 @@ export default function DietPage() {
     } catch (err) {
       logger.error('Diet entry delete failed', err);
       setError('식단 기록 삭제에 실패했습니다.');
+    } finally {
+      deletingIdsRef.current.delete(entryId);
     }
   };
 
@@ -368,14 +399,29 @@ export default function DietPage() {
     event.preventDefault();
     if (!userId) return;
 
+    const dailyCalories = numberOrUndefined(goalForm.dailyCalories);
+    const protein = numberOrUndefined(goalForm.protein);
+    const carbs = numberOrUndefined(goalForm.carbs);
+    const fat = numberOrUndefined(goalForm.fat);
+
+    if (
+      (dailyCalories !== undefined && dailyCalories <= 0) ||
+      (protein !== undefined && protein < 0) ||
+      (carbs !== undefined && carbs < 0) ||
+      (fat !== undefined && fat < 0)
+    ) {
+      setError('목표 칼로리는 0보다 커야 하며 영양소는 0 이상이어야 합니다.');
+      return;
+    }
+
     try {
       setSaving(true);
       setError(null);
       const nextGoal = await updateDietGoal(userId, {
-        dailyCalories: numberOrUndefined(goalForm.dailyCalories),
-        protein: numberOrUndefined(goalForm.protein),
-        carbs: numberOrUndefined(goalForm.carbs),
-        fat: numberOrUndefined(goalForm.fat),
+        dailyCalories,
+        protein,
+        carbs,
+        fat,
       });
       setGoal(nextGoal);
       await loadDiet();

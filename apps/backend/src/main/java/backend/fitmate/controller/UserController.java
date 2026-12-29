@@ -50,21 +50,14 @@ public class UserController {
             ));
         }
 
-        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.max(size, 1));
+        int safeSize = Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(Math.max(page, 0), safeSize);
 
-        Page<User> src = userRepository.findAll(pageable);
-        List<User> filtered;
-        if (!StringUtils.hasText(q)) {
-            filtered = src.getContent();
-        } else {
-            String query = q.toLowerCase();
-            filtered = src.getContent().stream()
-                .filter(u -> (u.getEmail() != null && u.getEmail().toLowerCase().contains(query))
-                          || (u.getName() != null && u.getName().toLowerCase().contains(query)))
-                .collect(Collectors.toList());
-        }
+        Page<User> src = StringUtils.hasText(q)
+            ? userRepository.findByEmailContainingIgnoreCaseOrNameContainingIgnoreCase(q.trim(), q.trim(), pageable)
+            : userRepository.findAll(pageable);
 
-        List<Map<String, Object>> content = filtered.stream().map(u -> {
+        List<Map<String, Object>> content = src.getContent().stream().map(u -> {
             Map<String, Object> m = new HashMap<>();
             m.put("id", u.getId());
             m.put("email", u.getEmail());

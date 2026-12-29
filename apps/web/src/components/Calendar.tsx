@@ -274,8 +274,12 @@ const Calendar: React.FC = () => {
 
     return [...events, ...holidays]
       .filter((event) => {
-        const start = new Date(event.startDate);
-        const end = event.endDate ? new Date(event.endDate) : undefined;
+        const parseDate = (dateStr: string) =>
+          /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+            ? new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)))
+            : new Date(dateStr);
+        const start = parseDate(event.startDate);
+        const end = event.endDate ? parseDate(event.endDate) : undefined;
         if (Number.isNaN(start.getTime())) return false;
 
         if (event.isAllDay) {
@@ -291,6 +295,15 @@ const Calendar: React.FC = () => {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (newEvent.startDateTime && newEvent.endDateTime) {
+      const startMs = new Date(newEvent.startDateTime).getTime();
+      const endMs = new Date(newEvent.endDateTime).getTime();
+      if (!Number.isNaN(startMs) && !Number.isNaN(endMs) && endMs <= startMs) {
+        setError('종료 시간은 시작 시간보다 뒤여야 합니다.');
+        showToast('종료 시간은 시작 시간보다 뒤여야 합니다.', 'error');
+        return;
+      }
+    }
     try {
       const payload = {
         summary: newEvent.title,
@@ -333,8 +346,12 @@ const Calendar: React.FC = () => {
 
   const formatEventDateTime = (event: CalendarEvent) => {
     if (!event.startDate) return '날짜 정보 없음';
-    const startDate = new Date(event.startDate);
-    const endDate = event.endDate ? new Date(event.endDate) : null;
+    const parseDate = (dateStr: string) =>
+      /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+        ? new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)))
+        : new Date(dateStr);
+    const startDate = parseDate(event.startDate);
+    const endDate = event.endDate ? parseDate(event.endDate) : null;
     if (Number.isNaN(startDate.getTime())) return '날짜 형식 오류';
 
     const startFormatted = startDate.toLocaleDateString('ko-KR', { year: 'numeric', month: '2-digit', day: '2-digit' });
