@@ -112,13 +112,51 @@ export class NotificationsController {
 
   @Post('broadcast')
   async broadcastNotification(
-    @Body() createNotificationDto: CreateNotificationDto,
+    @Body()
+    dto: CreateNotificationDto & { targetUserIds?: number[] },
     @Headers('authorization') authorization?: string,
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
+
+    if (Array.isArray(dto.targetUserIds) && dto.targetUserIds.length > 0) {
+      const uniqueIds = Array.from(
+        new Set(
+          dto.targetUserIds
+            .map((id) => Number(id))
+            .filter((id) => Number.isFinite(id) && id > 0),
+        ),
+      );
+      const savedList = await Promise.all(
+        uniqueIds.map((targetUserId) =>
+          this.notificationsService.createNotification({
+            senderUserId: dto.senderUserId,
+            targetUserId,
+            message: dto.message,
+            type: dto.type,
+            category: dto.category,
+            link: dto.link,
+          }),
+        ),
+      );
+
+      for (const saved of savedList) {
+        this.communicationGateway.sendNotificationToUser(
+          String(saved.targetUserId),
+          saved,
+        );
+      }
+
+      return {
+        success: true,
+        message: 'Broadcast notification sent successfully',
+        count: savedList.length,
+        notifications: savedList,
+      };
+    }
+
     const savedNotification =
-      await this.notificationsService.createNotification(createNotificationDto);
+      await this.notificationsService.createNotification(dto);
     this.communicationGateway.broadcastNotification(savedNotification);
 
     return {

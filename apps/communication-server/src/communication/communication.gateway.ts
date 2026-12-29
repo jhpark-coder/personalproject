@@ -71,6 +71,8 @@ export class CommunicationGateway
     if (this.jwtAuthService.isAdmin(identity)) {
       client.join('admin');
       this.server.emit('adminOnline');
+    } else {
+      client.join(this.chatUsername(identity.userId));
     }
   }
 
@@ -203,11 +205,27 @@ export class CommunicationGateway
     }
 
     const isAdmin = this.jwtAuthService.isAdmin(identity);
+    const allowedTypes = new Set(['CHAT', 'JOIN', 'LEAVE']);
+    const messageType =
+      isAdmin && allowedTypes.has(data.type) ? data.type : 'CHAT';
+
     const messageData: ChatMessageDto = isAdmin
-      ? data
+      ? {
+          sender:
+            typeof data.sender === 'string' && data.sender.trim()
+              ? data.sender.trim()
+              : `관리자_${identity.userId}`,
+          content: data.content,
+          type: messageType,
+          recipient:
+            typeof data.recipient === 'string' && data.recipient.trim()
+              ? data.recipient.trim()
+              : null,
+        }
       : {
-          ...data,
           sender: this.chatUsername(identity.userId),
+          content: data.content,
+          type: 'CHAT',
           recipient: null,
         };
 

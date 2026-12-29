@@ -98,7 +98,8 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
   ): Promise<number> {
     const key = `otp_verify_fail:${phone}`;
     const count = await this.redis.incr(key);
-    if (count === 1) {
+    const ttl = await this.redis.ttl(key);
+    if (count === 1 || ttl === -1) {
       await this.redis.expire(key, ttlSeconds);
     }
     return count;
@@ -109,16 +110,17 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     await this.redis.del(`otp_verify_fail:${phone}`);
   }
 
-  // 레이트 리밋 증가 (고정 윈도우)
+  // 레이트 리밋 증가 (고정 윈도우, 누락된 TTL 자가 복구)
   async incrementRateLimit(
     phone: string,
-    windowMs: number = 60000,
+    windowMs: number = 3600000,
   ): Promise<void> {
     const otpConfig = this.configService.get('redis.otp');
     const rateLimitKey = `${otpConfig.rateLimitPrefix}${phone}`;
 
     const count = await this.redis.incr(rateLimitKey);
-    if (count === 1) {
+    const ttl = await this.redis.ttl(rateLimitKey);
+    if (count === 1 || ttl === -1) {
       await this.redis.expire(rateLimitKey, Math.ceil(windowMs / 1000));
     }
   }

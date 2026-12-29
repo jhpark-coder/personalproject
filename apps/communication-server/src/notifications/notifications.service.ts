@@ -12,7 +12,7 @@ function sanitizeLink(link?: string): string | undefined {
   const trimmed = link.trim();
   if (!trimmed) return undefined;
   if (
-    trimmed.startsWith('/') ||
+    (trimmed.startsWith('/') && !trimmed.startsWith('//')) ||
     trimmed.startsWith('https://') ||
     trimmed.startsWith('http://')
   ) {

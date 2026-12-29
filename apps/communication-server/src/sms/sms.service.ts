@@ -116,14 +116,23 @@ export class SmsService implements OnModuleInit {
     return timingSafeEqual(expectedBuf, actualBuf);
   }
 
+  private normalizePhoneKey(phone: string): string {
+    return String(phone)
+      .trim()
+      .replace(/[\s\-().]/g, '');
+  }
+
   async requestOtp(
     phone: string,
   ): Promise<{ success: boolean; message?: string; rateLimited?: boolean }> {
     try {
-      const rateLimitCheck = await this.redisService.checkRateLimit(phone);
+      const normalizedPhone = this.normalizePhoneKey(phone);
+      const rateLimitCheck =
+        await this.redisService.checkRateLimit(normalizedPhone);
       if (!rateLimitCheck.allowed) {
-        const remainingMinutes = Math.ceil(
-          (rateLimitCheck.remainingTime || 0) / 60,
+        const remainingMinutes = Math.max(
+          1,
+          Math.ceil((rateLimitCheck.remainingTime || 0) / 60),
         );
         return {
           success: false,
@@ -138,10 +147,10 @@ export class SmsService implements OnModuleInit {
         rateLimitWindow: number;
       }>('redis.otp') ?? { ttl: 300, rateLimitWindow: 3600000 };
 
-      await this.redisService.setOtp(phone, otp, otpConfig.ttl);
-      await this.redisService.clearOtpVerifyFailures(phone);
+      await this.redisService.setOtp(normalizedPhone, otp, otpConfig.ttl);
+      await this.redisService.clearOtpVerifyFailures(normalizedPhone);
       await this.redisService.incrementRateLimit(
-        phone,
+        normalizedPhone,
         otpConfig.rateLimitWindow,
       );
 
@@ -155,7 +164,7 @@ export class SmsService implements OnModuleInit {
         return { success: true, message: 'Verification code sent.' };
       }
 
-      await this.redisService.deleteOtp(phone);
+      await this.redisService.deleteOtp(normalizedPhone);
       return { success: false, message: 'SMS sending failed.' };
     } catch (error) {
       this.logger.error(
@@ -174,7 +183,8 @@ export class SmsService implements OnModuleInit {
     code: string,
   ): Promise<{ success: boolean; message?: string; locked?: boolean }> {
     try {
-      const storedOtp = await this.redisService.getOtp(phone);
+      const normalizedPhone = this.normalizePhoneKey(phone);
+      const storedOtp = await this.redisService.getOtp(normalizedPhone);
 
       if (!storedOtp) {
         return {
@@ -185,12 +195,12 @@ export class SmsService implements OnModuleInit {
 
       if (!this.safeCompareOtp(storedOtp, String(code))) {
         const failures = await this.redisService.incrementOtpVerifyFailures(
-          phone,
+          normalizedPhone,
           300,
         );
         if (failures >= MAX_OTP_VERIFY_ATTEMPTS) {
-          await this.redisService.deleteOtp(phone);
-          await this.redisService.clearOtpVerifyFailures(phone);
+          await this.redisService.deleteOtp(normalizedPhone);
+          await this.redisService.clearOtpVerifyFailures(normalizedPhone);
           this.logger.warn(
             `OTP locked after too many failures: phone=${this.maskPhone(phone)}`,
           );
@@ -203,8 +213,8 @@ export class SmsService implements OnModuleInit {
         return { success: false, message: 'Invalid verification code.' };
       }
 
-      await this.redisService.deleteOtp(phone);
-      await this.redisService.clearOtpVerifyFailures(phone);
+      await this.redisService.deleteOtp(normalizedPhone);
+      await this.redisService.clearOtpVerifyFailures(normalizedPhone);
 
       this.logger.log(`OTP verified: phone=${this.maskPhone(phone)}`);
       return { success: true, message: 'Verification completed.' };
