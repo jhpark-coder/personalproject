@@ -127,5 +127,9 @@ export const clearAuthSession = () => {
   remove(STORAGE_KEYS.user);
   remove(STORAGE_KEYS.currentProvider);
   remove(STORAGE_KEYS.justSignedUp);
+  remove('chat_currentUser');
+  remove('chat_allMessages');
+  remove('userExperience');
+  remove('userGoal');
   clearOnboardingFlags();
 };

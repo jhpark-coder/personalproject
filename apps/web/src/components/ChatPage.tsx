@@ -65,18 +65,24 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
         newSocket.emit('joinChat', { sender: `사용자_${nextUserId}` });
       }
 
+      newSocket.emit('checkAdminStatus');
       newSocket.emit('getHistory', { userId: nextUserId.toString() });
     });
 
     newSocket.on('disconnect', () => {
       setIsConnected(false);
-      setConnectionStatus('연결이 끊어졌습니다.');
+      setConnectionStatus('연결 중...');
       logger.debug('채팅 서버 연결이 끊어졌습니다.');
+    });
+
+    newSocket.io.on('reconnect_attempt', () => {
+      setIsConnected(false);
+      setConnectionStatus('연결 중...');
     });
 
     newSocket.on('connect_error', (error) => {
       setIsConnected(false);
-      setConnectionStatus('채팅 서버에 연결할 수 없습니다.');
+      setConnectionStatus('연결 중...');
       logger.error('채팅 서버 연결 오류:', error);
     });
 
@@ -104,7 +110,6 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
       setAdminStatus({ isOnline: false });
     });
 
-    newSocket.emit('checkAdminStatus');
     setSocket(newSocket);
 
     return () => {
@@ -177,7 +182,7 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
 
       <div className="flex-1 space-y-4 overflow-y-auto bg-slate-50 px-4 py-4">
         {!isConnected && messages.length > 0 && (
-          <div className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-muted-foreground">
+          <div className="flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white p-3 text-sm text-muted-foreground" aria-live="polite">
             <Loader2 className="size-4 animate-spin" />
             {connectionStatus}
           </div>
@@ -190,7 +195,7 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
             </div>
             <div>
               <h2 className="text-lg font-black text-slate-950">상담 연결을 준비 중입니다</h2>
-              <p className="mt-2 text-sm font-medium text-muted-foreground">
+              <p className="mt-2 text-sm font-medium text-muted-foreground" aria-live="polite">
                 {connectionStatus}
               </p>
             </div>
@@ -261,7 +266,6 @@ const ChatPage: React.FC<ChatPageProps> = ({ onClose, isModal = true }) => {
             전송
           </Button>
         </div>
-        {!isConnected && <div className="mt-2 text-xs text-muted-foreground" aria-live="polite">{connectionStatus}</div>}
       </footer>
     </section>
   );

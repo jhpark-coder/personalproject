@@ -118,6 +118,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   const setSession = useUserSessionStore((state) => state.setSession);
   const clearSession = useUserSessionStore((state) => state.clearSession);
   const retryTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const activeAbortRef = useRef<AbortController | null>(null);
 
   const setUserFromLogin = useCallback(
     (userData: LoginUserData, token: string) => {
@@ -134,7 +135,12 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
   );
 
   const load = useCallback(() => {
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort();
+      activeAbortRef.current = null;
+    }
     const controller = new AbortController();
+    activeAbortRef.current = controller;
     setSession({ loading: true, error: null });
 
     if (retryTimerRef.current) {
@@ -145,6 +151,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     const attempt = async (tries: number, delay = 1000) => {
       try {
         const nextUser = await fetchProfile(controller.signal);
+        if (controller.signal.aborted) return;
         setSession({
           user: nextUser,
           loading: false,
@@ -153,7 +160,7 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : '프로필 로드 실패';
 
-        if (e instanceof Error && e.name === 'AbortError') {
+        if (controller.signal.aborted || (e instanceof Error && e.name === 'AbortError')) {
           return;
         }
 
@@ -177,12 +184,25 @@ export const UserProvider = ({ children }: { children: ReactNode }) => {
     void attempt(3);
     return () => {
       controller.abort();
+      if (activeAbortRef.current === controller) {
+        activeAbortRef.current = null;
+      }
       if (retryTimerRef.current) {
         clearTimeout(retryTimerRef.current);
         retryTimerRef.current = null;
       }
     };
   }, [clearSession, setSession]);
+
+  useEffect(() => {
+    return () => {
+      activeAbortRef.current?.abort();
+      if (retryTimerRef.current) {
+        clearTimeout(retryTimerRef.current);
+        retryTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!hasAuthSession()) {

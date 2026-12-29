@@ -173,7 +173,10 @@ const BodyData: React.FC = () => {
   });
 
   const calculateCurrentAndChange = (trendData: TrendEntry[]) => {
-    if (trendData.length < 2) return { current: 0, change: 0 };
+    if (trendData.length === 0) return { current: 0, change: 0 };
+    if (trendData.length === 1) {
+      return { current: round1(parseFloat(String(trendData[0][1]))), change: 0 };
+    }
 
     const current = parseFloat(String(trendData[trendData.length - 1][1]));
     const previous = parseFloat(String(trendData[trendData.length - 2][1]));

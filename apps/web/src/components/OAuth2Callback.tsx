@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import Modal from './Modal';
+import { useUser } from '../context/UserContext';
 import {
   setAuthToken,
   setCurrentProvider,
@@ -16,6 +17,7 @@ import { logger } from '../shared/lib/logger';
 
 const OAuth2Callback: React.FC = () => {
   const navigate = useNavigate();
+  const { refresh } = useUser();
   const [modal, setModal] = useState({
     isOpen: false,
     title: '',
@@ -44,6 +46,8 @@ const OAuth2Callback: React.FC = () => {
           setCurrentProvider(params.provider);
         }
 
+        refresh();
+
         if (action.kind === 'calendar') {
           if (params.provider) {
             setProviderOnboardingCompleted(params.provider, true);
@@ -66,7 +70,7 @@ const OAuth2Callback: React.FC = () => {
     };
 
     void handleOAuth2Callback();
-  }, [navigate]);
+  }, [navigate, refresh]);
 
   const closeModal = () => {
     setModal(prev => ({ ...prev, isOpen: false }));

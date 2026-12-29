@@ -308,6 +308,24 @@ const ChatDashboard: React.FC = () => {
       }
     });
 
+    newSocket.on('onlineUsers', (onlineList: string[]) => {
+      if (!Array.isArray(onlineList)) return;
+      setUsers((prev) => {
+        const nextUsers = new Map(prev);
+        onlineList.forEach((raw) => {
+          const fullUsername = normalizeUsername(raw);
+          if (fullUsername.includes('관리자') || fullUsername.includes('admin')) return;
+          const existing = nextUsers.get(fullUsername);
+          nextUsers.set(fullUsername, {
+            ...existing,
+            username: fullUsername,
+            status: 'online',
+          });
+        });
+        return nextUsers;
+      });
+    });
+
     setSocket(newSocket);
 
     if (canUseBrowserNotifications() && Notification.permission === 'default') {
@@ -326,6 +344,8 @@ const ChatDashboard: React.FC = () => {
   useEffect(() => {
     if (currentUser) {
       localStorage.setItem('chat_currentUser', JSON.stringify(currentUser));
+    } else {
+      localStorage.removeItem('chat_currentUser');
     }
   }, [currentUser]);
 

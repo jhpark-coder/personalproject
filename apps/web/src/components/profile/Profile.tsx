@@ -95,7 +95,8 @@ const Profile: React.FC = () => {
         const end = new Date();
         const start = new Date();
         start.setDate(end.getDate() - 6);
-        const toYmd = (date: Date) => date.toISOString().slice(0, 10);
+        const toYmd = (date: Date) =>
+          `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
         const url = `${API_ENDPOINTS.MYPAGE_WORKOUTS(String(user.id))}?startDate=${toYmd(start)}&endDate=${toYmd(end)}`;
         const res = await authFetch(url, {
           headers: {
