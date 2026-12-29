@@ -19,10 +19,9 @@ export const calculateCaloriesFromMets = (
   duration: number,
   userInfo: UserInfo
 ): number => {
-  // MET 기반 칼로리 계산
-  // 칼로리 = (MET × 체중(kg) × 운동시간(시간)) / 24
-  const calories = (mets * userInfo.weight * (duration / 60)) / 24;
-  
+  // 표준 MET 공식: 칼로리(kcal) = MET × 체중(kg) × 운동시간(시간)
+  const calories = mets * userInfo.weight * (duration / 60);
+
   return Math.round(calories);
 };
 
@@ -36,7 +35,7 @@ export const calculateCaloriesPerMinute = (
   mets: number,
   userInfo: UserInfo
 ): number => {
-  const caloriesPerMinute = (mets * userInfo.weight) / (24 * 60);
+  const caloriesPerMinute = (mets * userInfo.weight) / 60;
   return Math.round(caloriesPerMinute * 10) / 10; // 소수점 첫째자리까지
 };
 

@@ -69,15 +69,21 @@ export class SmsController {
    */
   @Post('workout-recommendation')
   async sendWorkoutRecommendation(
-    @Body() body: { to: string; workout: string },
+    @Body() body: { to?: unknown; workout?: unknown },
     @Headers('authorization') authorization?: string,
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
     try {
-      const { to, workout } = body;
+      const to = body?.to;
+      const workout = body?.workout;
 
-      if (!to || !workout) {
+      if (
+        typeof to !== 'string' ||
+        !to.trim() ||
+        typeof workout !== 'string' ||
+        !workout.trim()
+      ) {
         throw new HttpException(
           '전화번호와 운동 정보가 필요합니다.',
           HttpStatus.BAD_REQUEST,
@@ -101,9 +107,12 @@ export class SmsController {
         );
       }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
-        error.message || '운동 추천 SMS 발송 중 오류가 발생했습니다.',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        '운동 추천 SMS 발송 중 오류가 발생했습니다.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -113,15 +122,21 @@ export class SmsController {
    */
   @Post('custom')
   async sendCustomMessage(
-    @Body() body: { to: string; message: string },
+    @Body() body: { to?: unknown; message?: unknown },
     @Headers('authorization') authorization?: string,
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
     try {
-      const { to, message } = body;
+      const to = body?.to;
+      const message = body?.message;
 
-      if (!to || !message) {
+      if (
+        typeof to !== 'string' ||
+        !to.trim() ||
+        typeof message !== 'string' ||
+        !message.trim()
+      ) {
         throw new HttpException(
           '전화번호와 메시지가 필요합니다.',
           HttpStatus.BAD_REQUEST,
@@ -142,9 +157,12 @@ export class SmsController {
         );
       }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
-        error.message || '맞춤형 SMS 발송 중 오류가 발생했습니다.',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        '맞춤형 SMS 발송 중 오류가 발생했습니다.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -185,6 +203,11 @@ export class SmsController {
           message: '인증 코드가 발송되었습니다.',
           expiresIn: 300, // 5분
         };
+      } else if (result.invalidPhone) {
+        throw new HttpException(
+          result.message || '올바른 전화번호 형식이 아닙니다.',
+          HttpStatus.BAD_REQUEST,
+        );
       } else if (result.rateLimited) {
         throw new HttpException(
           result.message ||

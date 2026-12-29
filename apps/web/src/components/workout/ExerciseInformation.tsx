@@ -57,7 +57,7 @@ const ExerciseInformation: React.FC = () => {
   // 상세 모달 상태
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailTitle, setDetailTitle] = useState('');
-  const [detailContent, setDetailContent] = useState('');
+  const [detailBody, setDetailBody] = useState<React.ReactNode>(null);
   const [detailActions, setDetailActions] = useState<{ label: string; onClick: () => void }[]>([]);
 
   // 무한스크롤 관련 상태
@@ -256,14 +256,6 @@ const ExerciseInformation: React.FC = () => {
     return t.trim();
   };
 
-  const escapeHtml = (text: string): string =>
-    String(text)
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-
   useEffect(() => {
     loadExercises();
     loadMuscles();
@@ -318,22 +310,18 @@ const ExerciseInformation: React.FC = () => {
         'Content-Type': 'application/json'
       };
 
-      const response = await authFetch(`${API_ENDPOINTS.EXERCISES}/load-data`, {
+      const response = await authFetch(`${API_ENDPOINTS.EXERCISES}/reload-seed`, {
         method: 'POST',
         headers
       });
 
       if (!response.ok) {
-        throw new Error('운동 데이터 로드에 실패했습니다.');
+        const message = await response.text().catch(() => '');
+        throw new Error(message || '운동 데이터 로드에 실패했습니다.');
       }
 
-      const data = await response.json();
-      if (data.success) {
-        setDataLoaded(true);
-        await loadExercises(); // 데이터 로드 후 운동 목록 다시 가져오기
-      } else {
-        throw new Error(data.message || '운동 데이터 로드에 실패했습니다.');
-      }
+      setDataLoaded(true);
+      await loadExercises(); // 데이터 로드 후 운동 목록 다시 가져오기
     } catch (err) {
       setError(err instanceof Error ? err.message : '운동 데이터 로드 중 오류가 발생했습니다.');
     } finally {
@@ -437,7 +425,7 @@ const ExerciseInformation: React.FC = () => {
   const handleExerciseClick = async (exercise: Exercise) => {
     // 로컬 DB에서 운동 상세 정보를 가져와서 모달로 표시
     setDetailTitle(exercise.name);
-    setDetailContent('로딩 중...');
+    setDetailBody(<p className="text-sm text-muted-foreground">로딩 중...</p>);
     setDetailActions([]);
     setDetailOpen(true);
 
@@ -455,57 +443,26 @@ const ExerciseInformation: React.FC = () => {
       const detail = await response.json();
 
       // 근육 정보 한글 변환
-      const musclesKo = (detail.muscles || []).map(translateMuscleToKorean);
-      const secKo = (detail.musclesSecondary || []).map(translateMuscleToKorean);
-      const eqKo = (detail.equipment || []).map(translateEquipmentToKorean);
+      const musclesKo: string[] = (detail.muscles || []).map(translateMuscleToKorean);
+      const secKo: string[] = (detail.musclesSecondary || []).map(translateMuscleToKorean);
+      const eqKo: string[] = (detail.equipment || []).map(translateEquipmentToKorean);
 
       // CSV에서 가져온 한국어 지침 사용
-      const instructionsKo = detail.instructionsKo || [];
+      const instructionsKo: string[] = detail.instructionsKo || [];
       const cleanedSteps = instructionsKo.map(sanitizeInstruction).filter(Boolean);
-      const instrHtml = cleanedSteps.length
-        ? `<ol style="margin:0;padding-left:1.25rem;line-height:1.75;color:#334155;">${cleanedSteps.map((s: string) => `<li style="margin-bottom:.5rem;">${escapeHtml(s)}</li>`).join('')}</ol>`
-        : '<p style="margin:0;color:#64748b;line-height:1.75;">운동 지침 정보가 없습니다.</p>';
 
       // 코치 코멘트는 description에서 [운동 방법] 이전 부분만 사용
       const rawDesc = (detail.description || '').trim();
-      const descOnly = rawDesc.split('\n\n[운동 방법]')[0]; // [운동 방법] 이전 부분만 사용
-      const descHtml = descOnly
-        ? `<section style="margin-top:1rem;border-top:1px solid #e2e8f0;padding-top:1rem;"><h4 style="margin:0 0 .5rem;font-size:.95rem;font-weight:700;color:#0f172a;">코치의 코멘트</h4><p style="margin:0;color:#475569;line-height:1.75;">${escapeHtml(descOnly).replace(/\n/g, '<br/>')}</p></section>`
-        : '';
-
-      const chip = (text: string, tone: 'blue' | 'slate' | 'emerald' = 'slate') => {
-        const colors = {
-          blue: 'background:#dbeafe;color:#1e40af;border-color:#bfdbfe;',
-          slate: 'background:#f1f5f9;color:#334155;border-color:#e2e8f0;',
-          emerald: 'background:#d1fae5;color:#065f46;border-color:#a7f3d0;',
-        };
-        return `<span style="display:inline-flex;align-items:center;border:1px solid;border-radius:999px;padding:.2rem .55rem;font-size:.78rem;font-weight:600;${colors[tone]}">${escapeHtml(text)}</span>`;
-      };
-
-      const metaRow = (label: string, values: string[], tone: 'blue' | 'slate' | 'emerald' = 'slate') =>
-        values.length
-          ? `<div style="display:grid;gap:.45rem;"><div style="font-size:.78rem;font-weight:700;color:#64748b;">${label}</div><div style="display:flex;flex-wrap:wrap;gap:.35rem;">${values.map((value) => chip(value, tone)).join('')}</div></div>`
-          : '';
-
-      const metaHtml = (musclesKo.length || secKo.length || eqKo.length || detail.mets)
-        ? [
-            '<section style="display:grid;gap:.8rem;margin-top:1rem;">',
-            metaRow('주요 근육', musclesKo, 'blue'),
-            metaRow('보조 근육', secKo, 'slate'),
-            metaRow('장비', eqKo, 'emerald'),
-            detail.mets ? metaRow('운동 강도', [`MET: ${detail.mets}`, detail.intensity === 'LOW' ? '낮음' : detail.intensity === 'MEDIUM' ? '보통' : '높음'], 'emerald') : '',
-            '</section>',
-          ].join('')
-        : '';
+      const descOnly = rawDesc.split('\n\n[운동 방법]')[0];
 
       // ExerciseDB에서 GIF 이미지 시도해보기 (선택사항)
-      let gifHtml = '';
+      let gifUrl = '';
       try {
         const found = await searchExerciseByName(exercise.name);
         if (found) {
           const externalDetail = await getExerciseById(found.exerciseId);
           if (externalDetail && externalDetail.gifUrl) {
-            gifHtml = `<img style="width:100%;max-height:320px;object-fit:contain;border-radius:.5rem;background:#f8fafc;margin-bottom:1rem;" src="${escapeHtml(externalDetail.gifUrl)}" alt="${escapeHtml(exercise.name)}" />`;
+            gifUrl = externalDetail.gifUrl;
           }
         }
       } catch (e) {
@@ -513,21 +470,75 @@ const ExerciseInformation: React.FC = () => {
         logger.debug('GIF 이미지 로드 실패 (무시됨):', e);
       }
 
-      const html = [
-        gifHtml,
-        '<div style="display:grid;gap:1rem;">',
-        '<section><h4 style="margin:0 0 .6rem;font-size:.95rem;font-weight:700;color:#0f172a;">운동 가이드</h4>',
-        instrHtml,
-        '</section>',
-        metaHtml,
-        descHtml,
-        '</div>'
-      ].join('');
-      setDetailContent(html);
+      const toneClasses = {
+        blue: 'border-blue-200 bg-blue-50 text-blue-800',
+        slate: 'border-slate-200 bg-slate-100 text-slate-700',
+        emerald: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+      };
 
+      const renderMetaRow = (label: string, values: string[], tone: 'blue' | 'slate' | 'emerald') =>
+        values.length > 0 ? (
+          <div className="grid gap-1.5">
+            <div className="text-xs font-bold text-slate-500">{label}</div>
+            <div className="flex flex-wrap gap-1.5">
+              {values.map((value, idx) => (
+                <span
+                  key={`${label}-${idx}`}
+                  className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${toneClasses[tone]}`}
+                >
+                  {value}
+                </span>
+              ))}
+            </div>
+          </div>
+        ) : null;
+
+      setDetailBody(
+        <div className="grid gap-4">
+          {gifUrl && (
+            <img
+              src={gifUrl}
+              alt={exercise.name}
+              className="max-h-72 w-full rounded-lg bg-slate-50 object-contain"
+            />
+          )}
+          <section>
+            <h4 className="mb-2 text-sm font-bold text-slate-900">운동 가이드</h4>
+            {cleanedSteps.length > 0 ? (
+              <ol className="list-decimal space-y-1.5 pl-5 text-sm leading-6 text-slate-700">
+                {cleanedSteps.map((step, idx) => (
+                  <li key={idx}>{step}</li>
+                ))}
+              </ol>
+            ) : (
+              <p className="text-sm text-slate-500">운동 지침 정보가 없습니다.</p>
+            )}
+          </section>
+          {(musclesKo.length > 0 || secKo.length > 0 || eqKo.length > 0 || detail.mets) && (
+            <section className="grid gap-3">
+              {renderMetaRow('주요 근육', musclesKo, 'blue')}
+              {renderMetaRow('보조 근육', secKo, 'slate')}
+              {renderMetaRow('장비', eqKo, 'emerald')}
+              {detail.mets
+                ? renderMetaRow(
+                    '운동 강도',
+                    [`MET: ${detail.mets}`, detail.intensity === 'LOW' ? '낮음' : detail.intensity === 'MEDIUM' ? '보통' : '높음'],
+                    'emerald',
+                  )
+                : null}
+            </section>
+          )}
+          {descOnly && (
+            <section className="border-t border-slate-200 pt-3">
+              <h4 className="mb-1.5 text-sm font-bold text-slate-900">코치의 코멘트</h4>
+              <p className="whitespace-pre-line text-sm leading-6 text-slate-600">{descOnly}</p>
+            </section>
+          )}
+        </div>,
+      );
     } catch (e) {
       logger.error('운동 상세 정보 로드 실패:', e);
-      setDetailContent('운동 상세 정보를 불러오는 중 오류가 발생했습니다.');
+      setDetailBody(<p className="text-sm text-red-600">운동 상세 정보를 불러오는 중 오류가 발생했습니다.</p>);
     }
   };
 
@@ -771,7 +782,9 @@ const ExerciseInformation: React.FC = () => {
         )}
       </PageMain>
 
-      <Modal isOpen={detailOpen} onClose={() => setDetailOpen(false)} title={detailTitle} message={detailContent} isHtml actions={detailActions} />
+      <Modal isOpen={detailOpen} onClose={() => setDetailOpen(false)} title={detailTitle} actions={detailActions}>
+        {detailBody}
+      </Modal>
       <NavigationBar />
       <ChatButton />
     </Page>

@@ -69,9 +69,8 @@ const fetchProfile = async (signal: AbortSignal): Promise<UserData> => {
   const res = await authFetch(API_ENDPOINTS.PROFILE, {
     headers: {
       'Content-Type': 'application/json',
-      'Cache-Control': 'no-cache',
-      Pragma: 'no-cache',
     },
+    cache: 'no-store',
     signal,
   });
 

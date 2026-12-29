@@ -41,7 +41,11 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     if (this.redis) {
-      await this.redis.quit();
+      try {
+        await this.redis.quit();
+      } catch {
+        this.redis.disconnect();
+      }
     }
   }
 
@@ -63,11 +67,34 @@ export class RedisService implements OnModuleInit, OnModuleDestroy {
     return await this.redis.get(key);
   }
 
-  // OTP 삭제
-  async deleteOtp(phone: string): Promise<void> {
+  // OTP 삭제 (삭제된 키 수 반환: 원자적 일회성 검증용)
+  async deleteOtp(phone: string): Promise<number> {
     const otpConfig = this.configService.get('redis.otp');
     const key = `${otpConfig.prefix}${phone}`;
-    await this.redis.del(key);
+    return await this.redis.del(key);
+  }
+
+  // 원자적 레이트 리밋 소비 (INCR 우선으로 TOCTOU 레이스 방지)
+  async consumeRateLimit(
+    phone: string,
+    windowMs: number = 3600000,
+  ): Promise<{ allowed: boolean; remainingTime?: number }> {
+    const otpConfig = this.configService.get('redis.otp');
+    const rateLimitKey = `${otpConfig.rateLimitPrefix}${phone}`;
+    const windowSeconds = Math.ceil(windowMs / 1000);
+
+    const count = await this.redis.incr(rateLimitKey);
+    let ttl = await this.redis.ttl(rateLimitKey);
+    if (count === 1 || ttl === -1) {
+      await this.redis.expire(rateLimitKey, windowSeconds);
+      ttl = windowSeconds;
+    }
+
+    if (count > otpConfig.maxAttempts) {
+      return { allowed: false, remainingTime: Math.max(1, ttl) };
+    }
+
+    return { allowed: true };
   }
 
   // 레이트 리밋 체크

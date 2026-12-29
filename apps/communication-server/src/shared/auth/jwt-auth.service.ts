@@ -9,6 +9,7 @@ import { createHmac, timingSafeEqual } from 'node:crypto';
 export interface AuthIdentity {
   userId: string;
   roles: string[];
+  exp?: number;
 }
 
 const AUTH_COOKIE_NAME = 'fitmate_auth';
@@ -76,6 +77,7 @@ export class JwtAuthService {
     return {
       userId: String(payload.sub),
       roles,
+      exp: payload.exp,
     };
   }
 

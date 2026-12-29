@@ -41,7 +41,11 @@ describe('JwtAuthService', () => {
       `fitmate_auth=${encodeURIComponent(token)}`,
     );
 
-    expect(identity).toEqual({ userId: '42', roles: ['ROLE_USER'] });
+    expect(identity).toEqual({
+      userId: '42',
+      roles: ['ROLE_USER'],
+      exp: expect.any(Number),
+    });
   });
 
   it('accepts the shared auth cookie during socket handshakes', () => {
@@ -57,7 +61,11 @@ describe('JwtAuthService', () => {
       `fitmate_auth=${encodeURIComponent(token)}`,
     );
 
-    expect(identity).toEqual({ userId: '7', roles: ['ROLE_ADMIN'] });
+    expect(identity).toEqual({
+      userId: '7',
+      roles: ['ROLE_ADMIN'],
+      exp: expect.any(Number),
+    });
   });
 
   it('prefers a valid bearer token over the shared auth cookie', () => {
@@ -77,7 +85,11 @@ describe('JwtAuthService', () => {
       `fitmate_auth=${encodeURIComponent(cookieToken)}`,
     );
 
-    expect(identity).toEqual({ userId: '11', roles: ['ROLE_USER'] });
+    expect(identity).toEqual({
+      userId: '11',
+      roles: ['ROLE_USER'],
+      exp: expect.any(Number),
+    });
   });
 
   it('rejects expired or tampered tokens', () => {
@@ -114,13 +126,21 @@ describe('JwtAuthService', () => {
 
     expect(
       service.requireUserAccess(`Bearer ${userToken}`, undefined, 42),
-    ).toEqual({ userId: '42', roles: ['ROLE_USER'] });
+    ).toEqual({
+      userId: '42',
+      roles: ['ROLE_USER'],
+      exp: expect.any(Number),
+    });
     expect(() =>
       service.requireUserAccess(`Bearer ${userToken}`, undefined, 43),
     ).toThrow(ForbiddenException);
     expect(
       service.requireUserAccess(`Bearer ${adminToken}`, undefined, 43),
-    ).toEqual({ userId: '7', roles: ['ROLE_ADMIN'] });
+    ).toEqual({
+      userId: '7',
+      roles: ['ROLE_ADMIN'],
+      exp: expect.any(Number),
+    });
   });
 
   it('requires the admin role for admin-only operations', () => {
@@ -141,6 +161,7 @@ describe('JwtAuthService', () => {
     expect(service.requireAdmin(`Bearer ${adminToken}`)).toEqual({
       userId: '7',
       roles: ['ROLE_ADMIN'],
+      exp: expect.any(Number),
     });
   });
 
@@ -162,6 +183,10 @@ describe('JwtAuthService', () => {
       `fitmate_auth=${encodeURIComponent(cookieToken)}`,
     );
 
-    expect(identity).toEqual({ userId: '100', roles: ['ROLE_USER'] });
+    expect(identity).toEqual({
+      userId: '100',
+      roles: ['ROLE_USER'],
+      exp: expect.any(Number),
+    });
   });
 });

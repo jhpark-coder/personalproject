@@ -96,7 +96,7 @@ const RecordsRoom: React.FC = () => {
     {
       label: '최대 볼륨',
       icon: Trophy,
-      body: pr.maxVolume ? (
+      body: pr.maxVolume?.workoutType ? (
         <>
           <div className="text-base font-semibold text-slate-950">{pr.maxVolume.workoutType}</div>
           <div className="text-sm text-muted-foreground">{pr.maxVolume.volume?.toLocaleString()} kg</div>
@@ -109,7 +109,7 @@ const RecordsRoom: React.FC = () => {
     {
       label: '세트 최다 반복',
       icon: Repeat,
-      body: pr.maxReps ? (
+      body: pr.maxReps?.workoutType ? (
         <>
           <div className="text-base font-semibold text-slate-950">{pr.maxReps.workoutType}</div>
           <div className="text-sm text-muted-foreground">
@@ -124,7 +124,7 @@ const RecordsRoom: React.FC = () => {
     {
       label: '최장 운동 시간',
       icon: Clock,
-      body: pr.longestDuration ? (
+      body: pr.longestDuration?.workoutType ? (
         <>
           <div className="text-base font-semibold text-slate-950">{pr.longestDuration.workoutType}</div>
           <div className="text-sm text-muted-foreground">{pr.longestDuration.minutes}분</div>

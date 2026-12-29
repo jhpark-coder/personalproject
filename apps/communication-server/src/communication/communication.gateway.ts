@@ -370,7 +370,18 @@ export class CommunicationGateway
   }
 
   private getSocketIdentity(client: Socket): AuthIdentity | null {
-    return (client.data?.auth as AuthIdentity | undefined) || null;
+    const identity = (client.data?.auth as AuthIdentity | undefined) || null;
+    if (!identity) {
+      return null;
+    }
+    if (
+      typeof identity.exp === 'number' &&
+      Math.floor(Date.now() / 1000) >= identity.exp
+    ) {
+      client.disconnect(true);
+      return null;
+    }
+    return identity;
   }
 
   private chatUsername(userId: string): string {

@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -125,6 +126,15 @@ public class GlobalExceptionHandler {
         return new ResponseEntity<>(
             createErrorResponse(HttpStatus.BAD_REQUEST, "필수 파라미터가 누락되었습니다", "MISSING_PARAMETER"),
             HttpStatus.BAD_REQUEST
+        );
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<Map<String, Object>> handleMaxUploadSizeExceeded(MaxUploadSizeExceededException ex, WebRequest request) {
+        logger.warn("업로드 용량 초과: {}, 요청: {}", ex.getMessage(), request.getDescription(false));
+        return new ResponseEntity<>(
+            createErrorResponse(HttpStatus.PAYLOAD_TOO_LARGE, "업로드 파일 크기가 허용 한도를 초과했습니다", "PAYLOAD_TOO_LARGE"),
+            HttpStatus.PAYLOAD_TOO_LARGE
         );
     }
 

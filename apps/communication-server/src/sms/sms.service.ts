@@ -122,13 +122,36 @@ export class SmsService implements OnModuleInit {
       .replace(/[\s\-().]/g, '');
   }
 
-  async requestOtp(
-    phone: string,
-  ): Promise<{ success: boolean; message?: string; rateLimited?: boolean }> {
+  private isValidE164(phone: string): boolean {
+    return /^\+[1-9]\d{7,14}$/.test(phone);
+  }
+
+  async requestOtp(phone: string): Promise<{
+    success: boolean;
+    message?: string;
+    rateLimited?: boolean;
+    invalidPhone?: boolean;
+  }> {
     try {
       const normalizedPhone = this.normalizePhoneKey(phone);
-      const rateLimitCheck =
-        await this.redisService.checkRateLimit(normalizedPhone);
+      if (!this.isValidE164(normalizedPhone)) {
+        return {
+          success: false,
+          invalidPhone: true,
+          message:
+            'Invalid phone number format. Use E.164 format (e.g. +821012345678).',
+        };
+      }
+
+      const otpConfig = this.configService.get<{
+        ttl: number;
+        rateLimitWindow: number;
+      }>('redis.otp') ?? { ttl: 300, rateLimitWindow: 3600000 };
+
+      const rateLimitCheck = await this.redisService.consumeRateLimit(
+        normalizedPhone,
+        otpConfig.rateLimitWindow,
+      );
       if (!rateLimitCheck.allowed) {
         const remainingMinutes = Math.max(
           1,
@@ -142,25 +165,17 @@ export class SmsService implements OnModuleInit {
       }
 
       const otp = this.generateOtp();
-      const otpConfig = this.configService.get<{
-        ttl: number;
-        rateLimitWindow: number;
-      }>('redis.otp') ?? { ttl: 300, rateLimitWindow: 3600000 };
 
       await this.redisService.setOtp(normalizedPhone, otp, otpConfig.ttl);
       await this.redisService.clearOtpVerifyFailures(normalizedPhone);
-      await this.redisService.incrementRateLimit(
-        normalizedPhone,
-        otpConfig.rateLimitWindow,
-      );
 
       const smsResult = await this.sendSms(
-        phone,
+        normalizedPhone,
         `[FitMate] Verification code: ${otp}`,
       );
 
       if (smsResult) {
-        this.logger.log(`OTP sent: phone=${this.maskPhone(phone)}`);
+        this.logger.log(`OTP sent: phone=${this.maskPhone(normalizedPhone)}`);
         return { success: true, message: 'Verification code sent.' };
       }
 
@@ -213,10 +228,16 @@ export class SmsService implements OnModuleInit {
         return { success: false, message: 'Invalid verification code.' };
       }
 
-      await this.redisService.deleteOtp(normalizedPhone);
+      const deleted = await this.redisService.deleteOtp(normalizedPhone);
       await this.redisService.clearOtpVerifyFailures(normalizedPhone);
+      if (deleted !== 1) {
+        return {
+          success: false,
+          message: 'Verification code already used or expired.',
+        };
+      }
 
-      this.logger.log(`OTP verified: phone=${this.maskPhone(phone)}`);
+      this.logger.log(`OTP verified: phone=${this.maskPhone(normalizedPhone)}`);
       return { success: true, message: 'Verification completed.' };
     } catch (error) {
       this.logger.error(

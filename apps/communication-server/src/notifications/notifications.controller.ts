@@ -24,6 +24,26 @@ export class NotificationsController {
     private readonly jwtAuthService: JwtAuthService,
   ) {}
 
+  private validateBaseNotification(
+    dto: Partial<CreateNotificationDto> | undefined | null,
+  ): void {
+    if (
+      !dto ||
+      typeof dto.senderUserId !== 'number' ||
+      !Number.isFinite(dto.senderUserId) ||
+      typeof dto.message !== 'string' ||
+      !dto.message.trim() ||
+      typeof dto.type !== 'string' ||
+      !dto.type.trim() ||
+      typeof dto.category !== 'string' ||
+      !dto.category.trim()
+    ) {
+      throw new BadRequestException(
+        'senderUserId, message, type, category가 모두 필요합니다.',
+      );
+    }
+  }
+
   @Post('create')
   async createNotification(
     @Body() createNotificationDto: CreateNotificationDto,
@@ -31,6 +51,13 @@ export class NotificationsController {
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
+    this.validateBaseNotification(createNotificationDto);
+    if (
+      typeof createNotificationDto.targetUserId !== 'number' ||
+      !Number.isFinite(createNotificationDto.targetUserId)
+    ) {
+      throw new BadRequestException('유효한 targetUserId가 필요합니다.');
+    }
 
     const savedNotification =
       await this.notificationsService.createNotification(createNotificationDto);
@@ -100,6 +127,13 @@ export class NotificationsController {
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
+    this.validateBaseNotification(createNotificationDto);
+    if (
+      typeof createNotificationDto.targetUserId !== 'number' ||
+      !Number.isFinite(createNotificationDto.targetUserId)
+    ) {
+      throw new BadRequestException('유효한 targetUserId가 필요합니다.');
+    }
     const savedNotification =
       await this.notificationsService.createNotification(createNotificationDto);
     this.communicationGateway.sendNotificationToAdminGroup(savedNotification);
@@ -119,6 +153,7 @@ export class NotificationsController {
     @Headers('cookie') cookie?: string,
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
+    this.validateBaseNotification(dto);
 
     if (Array.isArray(dto.targetUserIds) && dto.targetUserIds.length > 0) {
       const uniqueIds = Array.from(
@@ -128,6 +163,11 @@ export class NotificationsController {
             .filter((id) => Number.isFinite(id) && id > 0),
         ),
       );
+      if (uniqueIds.length === 0) {
+        throw new BadRequestException(
+          '유효한 targetUserIds가 최소 1개 이상 필요합니다.',
+        );
+      }
       const savedList = await Promise.all(
         uniqueIds.map((targetUserId) =>
           this.notificationsService.createNotification({

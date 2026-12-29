@@ -6,22 +6,20 @@ import { SmsService } from './sms.service';
 describe('SmsService', () => {
   let service: SmsService;
   let redisService: {
-    checkRateLimit: jest.Mock;
+    consumeRateLimit: jest.Mock;
     setOtp: jest.Mock;
     getOtp: jest.Mock;
     deleteOtp: jest.Mock;
-    incrementRateLimit: jest.Mock;
     incrementOtpVerifyFailures: jest.Mock;
     clearOtpVerifyFailures: jest.Mock;
   };
 
   beforeEach(async () => {
     redisService = {
-      checkRateLimit: jest.fn(),
+      consumeRateLimit: jest.fn(),
       setOtp: jest.fn(),
       getOtp: jest.fn(),
       deleteOtp: jest.fn(),
-      incrementRateLimit: jest.fn(),
       incrementOtpVerifyFailures: jest.fn(),
       clearOtpVerifyFailures: jest.fn(),
     };
@@ -50,8 +48,16 @@ describe('SmsService', () => {
     service = module.get<SmsService>(SmsService);
   });
 
+  it('rejects non-E.164 phone numbers before hitting Redis or Twilio', async () => {
+    const result = await service.requestOtp('01012345678');
+
+    expect(result.success).toBe(false);
+    expect(result.invalidPhone).toBe(true);
+    expect(redisService.consumeRateLimit).not.toHaveBeenCalled();
+  });
+
   it('returns rateLimited=true when OTP request exceeds rate limit', async () => {
-    redisService.checkRateLimit.mockResolvedValue({
+    redisService.consumeRateLimit.mockResolvedValue({
       allowed: false,
       remainingTime: 120,
     });
@@ -65,6 +71,7 @@ describe('SmsService', () => {
 
   it('verifies valid OTP and clears failure counter', async () => {
     redisService.getOtp.mockResolvedValue('654321');
+    redisService.deleteOtp.mockResolvedValue(1);
 
     const result = await service.verifyOtp('+821012345678', '654321');
 
@@ -73,6 +80,15 @@ describe('SmsService', () => {
     expect(redisService.clearOtpVerifyFailures).toHaveBeenCalledWith(
       '+821012345678',
     );
+  });
+
+  it('rejects replayed OTP when atomic delete returns 0', async () => {
+    redisService.getOtp.mockResolvedValue('654321');
+    redisService.deleteOtp.mockResolvedValue(0);
+
+    const result = await service.verifyOtp('+821012345678', '654321');
+
+    expect(result.success).toBe(false);
   });
 
   it('locks and deletes OTP after 5 failed verification attempts', async () => {

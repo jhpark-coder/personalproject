@@ -17,6 +17,7 @@ interface ModalProps {
   type?: 'success' | 'error' | 'info';
   isHtml?: boolean;
   actions?: ModalAction[];
+  children?: React.ReactNode;
 }
 
 const typeClasses = {
@@ -33,6 +34,7 @@ const Modal: React.FC<ModalProps> = ({
   type = 'info',
   isHtml = false,
   actions = [],
+  children,
 }) => {
   if (!isOpen) return null;
 
@@ -65,10 +67,16 @@ const Modal: React.FC<ModalProps> = ({
             <X size={18} />
           </Button>
         </CardHeader>
-        <CardContent className="p-5 pt-0">
-          <p id={messageId} className="whitespace-pre-line text-sm leading-6 text-slate-700">
-            {safeMessage}
-          </p>
+        <CardContent className="max-h-[70vh] overflow-y-auto p-5 pt-0">
+          {children ? (
+            <div id={messageId} className="text-sm leading-6 text-slate-700">
+              {children}
+            </div>
+          ) : (
+            <p id={messageId} className="whitespace-pre-line text-sm leading-6 text-slate-700">
+              {safeMessage}
+            </p>
+          )}
         </CardContent>
         <CardFooter className="flex justify-end gap-2 p-5 pt-0">
           {actions.map((action) => (

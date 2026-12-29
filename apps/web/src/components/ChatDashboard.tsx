@@ -120,11 +120,15 @@ const ChatDashboard: React.FC = () => {
     const savedCurrentUser = localStorage.getItem('chat_currentUser');
     const savedAllMessages = localStorage.getItem('chat_allMessages');
 
+    let restoredUser: string | null = null;
     if (savedCurrentUser && savedCurrentUser !== 'null') {
       try {
         const parsedUser = JSON.parse(savedCurrentUser);
-        setCurrentUser(parsedUser);
-        logger.debug('복원된 현재 사용자:', parsedUser);
+        if (typeof parsedUser === 'string' && parsedUser.trim()) {
+          restoredUser = parsedUser;
+          setCurrentUser(parsedUser);
+          logger.debug('복원된 현재 사용자:', parsedUser);
+        }
       } catch {
         localStorage.removeItem('chat_currentUser');
       }
@@ -133,6 +137,9 @@ const ChatDashboard: React.FC = () => {
       try {
         const restoredMessages = new Map<string, Message[]>(JSON.parse(savedAllMessages));
         setAllMessages(restoredMessages);
+        if (restoredUser) {
+          setMessages(restoredMessages.get(restoredUser) ?? []);
+        }
         setUsers((prev) => {
           const nextUsers = new Map(prev);
           restoredMessages.forEach((items, username) => {
@@ -189,6 +196,9 @@ const ChatDashboard: React.FC = () => {
       setConnectionStatus('연결됨');
       joinAsAdmin(newSocket);
       newSocket.emit('getAllChatUsers');
+      if (currentUserRef.current) {
+        newSocket.emit('getHistory', { userId: currentUserRef.current });
+      }
     });
 
     newSocket.on('disconnect', () => {

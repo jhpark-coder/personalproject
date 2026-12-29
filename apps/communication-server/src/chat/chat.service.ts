@@ -233,6 +233,7 @@ export class ChatService {
     for (const [username, user] of this.onlineUsers.entries()) {
       if (user.lastActivity.getTime() < threshold.getTime()) {
         this.onlineUsers.delete(username);
+        this.userSockets.delete(username);
       }
     }
   }

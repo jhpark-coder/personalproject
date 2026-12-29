@@ -110,13 +110,8 @@ public class AuthController {
             response.put("user", toSignupUserData(user));
 
             return ResponseEntity.ok(response);
-        } catch (RuntimeException e) {
+        } catch (IllegalArgumentException e) {
             return badRequest(e.getMessage());
-        } catch (Exception e) {
-            Map<String, Object> response = new HashMap<>();
-            response.put("success", false);
-            response.put("message", "Signup failed.");
-            return ResponseEntity.internalServerError().body(response);
         }
     }
 
