@@ -22,7 +22,9 @@ import backend.fitmate.user.entity.BodyRecord;
 import backend.fitmate.user.service.BodyRecordService;
 import backend.fitmate.service.CurrentUserAccessService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @RestController
 @RequestMapping("/api/body-records")
 @RequiredArgsConstructor
@@ -46,6 +48,7 @@ public class BodyRecordController {
             BodyRecord savedRecord = bodyRecordService.saveBodyRecord(userId, bodyRecord);
             return ResponseEntity.ok(savedRecord);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -62,6 +65,7 @@ public class BodyRecordController {
             List<BodyRecord> records = bodyRecordService.getUserBodyRecords(userId);
             return ResponseEntity.ok(records);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -81,6 +85,7 @@ public class BodyRecordController {
             List<BodyRecord> records = bodyRecordService.getUserBodyRecordsByPeriod(userId, startDate, endDate);
             return ResponseEntity.ok(records);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -99,6 +104,7 @@ public class BodyRecordController {
             Optional<BodyRecord> record = bodyRecordService.getUserBodyRecordByDate(userId, measureDate);
             return record.map(ResponseEntity::ok).orElse(ResponseEntity.notFound().build());
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -121,6 +127,7 @@ public class BodyRecordController {
             BodyRecord updated = bodyRecordService.updateBodyRecord(recordId, updatedRecord);
             return ResponseEntity.ok(updated);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -141,6 +148,7 @@ public class BodyRecordController {
             bodyRecordService.deleteBodyRecord(recordId);
             return ResponseEntity.ok().build();
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -160,6 +168,7 @@ public class BodyRecordController {
             Object[] stats = bodyRecordService.getMonthlyBodyStats(userId, startDate, endDate);
             return ResponseEntity.ok(stats);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -179,6 +188,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getWeightTrend(userId, startDate, endDate);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -198,6 +208,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getBodyFatTrend(userId, startDate, endDate);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -217,6 +228,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getMuscleMassTrend(userId, startDate, endDate);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -233,6 +245,7 @@ public class BodyRecordController {
             List<BodyRecord> records = bodyRecordService.getRecentBodyRecords(userId);
             return ResponseEntity.ok(records);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -249,6 +262,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getRecentWeightTrend(userId);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -265,6 +279,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getRecentBodyFatTrend(userId);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -281,6 +296,7 @@ public class BodyRecordController {
             List<Object[]> trend = bodyRecordService.getRecentMuscleMassTrend(userId);
             return ResponseEntity.ok(trend);
         } catch (Exception e) {
+            log.warn("BodyRecordController request failed", e);
             return ResponseEntity.badRequest().build();
         }
     }
