@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, CheckCircle2, Clock, Loader2, MessageSquareText, ShieldCheck } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { API_ENDPOINTS } from '../../config/api';
+import { useUser } from '../../context/UserContext';
 import { authFetch } from '../../shared/lib/http';
 import { hasAuthSession } from '../../shared/lib/storage';
 import { formatPhoneNumberE164 } from '../../shared/lib/phoneNumber';
@@ -39,6 +40,7 @@ const OnboardingBasicInfo: React.FC = () => {
   const [errors, setErrors] = useState<Partial<BasicInfo>>({});
   const [isLoading, setIsLoading] = useState(true);
   const navigate = useNavigate();
+  const { refresh } = useUser();
 
   const [showSmsCodeInput, setShowSmsCodeInput] = useState(false);
   const [isSmsVerified, setIsSmsVerified] = useState(false);
@@ -353,6 +355,7 @@ const OnboardingBasicInfo: React.FC = () => {
       });
 
       if (response.ok) {
+        refresh();
         navigate('/onboarding/complete');
       } else {
         logger.error('기본 정보 저장 실패');

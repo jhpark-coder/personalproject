@@ -382,12 +382,20 @@ const Calendar: React.FC = () => {
   const getEventsForDate = (date: Date) => {
     const targetDate = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
     const userEvents = events.filter((event) => {
-      const eventStart = new Date(event.startDate);
+      const parseDate = (dateStr: string) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+          ? new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)))
+          : new Date(dateStr);
+      const eventStart = parseDate(event.startDate);
       const eventDate = new Date(eventStart.getFullYear(), eventStart.getMonth(), eventStart.getDate()).getTime();
       return eventDate === targetDate;
     });
     const holidayEvents = holidays.filter((holiday) => {
-      const holidayStart = new Date(holiday.startDate);
+      const parseDate = (dateStr: string) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(dateStr)
+          ? new Date(Number(dateStr.slice(0, 4)), Number(dateStr.slice(5, 7)) - 1, Number(dateStr.slice(8, 10)))
+          : new Date(dateStr);
+      const holidayStart = parseDate(holiday.startDate);
       const holidayDate = new Date(holidayStart.getFullYear(), holidayStart.getMonth(), holidayStart.getDate()).getTime();
       return holidayDate === targetDate;
     });

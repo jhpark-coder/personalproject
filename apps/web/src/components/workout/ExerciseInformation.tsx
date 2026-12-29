@@ -113,19 +113,18 @@ const ExerciseInformation: React.FC = () => {
         'Content-Type': 'application/json'
       };
 
-      // 검색 파라미터 구성
+      // 검색 파라미터 구성 (현재 searchMode에 해당하는 필터만 전송)
       const params = new URLSearchParams();
-      if (searchTerm.trim()) {
-        params.append('keyword', searchTerm);
-      }
       if (selectedBodyPart) {
-        // 백엔드 카테고리 필터 사용
         params.append('category', selectedBodyPart);
       }
-      if (selectedMuscle) {
+      if ((searchMode === 'name' || searchMode === 'name+muscle') && searchTerm.trim()) {
+        params.append('keyword', searchTerm.trim());
+      }
+      if ((searchMode === 'muscle' || searchMode === 'name+muscle') && selectedMuscle) {
         params.append('muscle', selectedMuscle);
       }
-      if (intensity) {
+      if (searchMode === 'intensity' && intensity) {
         params.append('intensity', intensity);
       }
       params.append('page', (currentPage + 1).toString());
@@ -155,7 +154,7 @@ const ExerciseInformation: React.FC = () => {
     } finally {
       setIsLoadingMore(false);
     }
-  }, [currentPage, hasNext, intensity, isLoadingMore, loading, searchTerm, selectedBodyPart, selectedMuscle]);
+  }, [currentPage, hasNext, intensity, isLoadingMore, loading, searchMode, searchTerm, selectedBodyPart, selectedMuscle]);
 
   const handleScroll = useCallback(() => {
     if (isLoadingMore || loading || !hasNext) return;
@@ -651,7 +650,7 @@ const ExerciseInformation: React.FC = () => {
               <Search className="size-10 text-slate-300" />
               <p className="text-sm font-semibold text-slate-700">검색 결과가 없습니다.</p>
               <p className="text-sm">다른 키워드로 검색해보세요.</p>
-              {!dataLoaded && (
+              {!dataLoaded && user?.role === 'ROLE_ADMIN' && (
                 <Button type="button" onClick={loadExerciseData}>
                   운동 데이터 로드
                 </Button>

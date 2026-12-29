@@ -235,7 +235,7 @@ export class SmsService implements OnModuleInit {
   }
 
   private maskPhone(phone: string): string {
-    const digits = phone.replace(/\D/g, '');
+    const digits = String(phone || '').replace(/\D/g, '');
     if (digits.length <= 4) {
       return '***';
     }

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   Controller,
   ForbiddenException,
@@ -153,6 +154,15 @@ export class NotificationsController {
         count: savedList.length,
         notifications: savedList,
       };
+    }
+
+    if (
+      typeof dto?.targetUserId !== 'number' ||
+      !Number.isFinite(dto.targetUserId)
+    ) {
+      throw new BadRequestException(
+        'targetUserIds 또는 유효한 targetUserId가 필요합니다.',
+      );
     }
 
     const savedNotification =

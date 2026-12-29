@@ -31,6 +31,11 @@ public interface BodyRecordRepository extends JpaRepository<BodyRecord, Long> {
     Optional<BodyRecord> findByUserIdAndMeasureDate(Long userId, LocalDate measureDate);
 
     /**
+     * 사용자의 특정 날짜 최신 신체 기록 1건 조회 (동일 날짜 중복 입력 시 안전)
+     */
+    Optional<BodyRecord> findFirstByUserIdAndMeasureDateOrderByIdDesc(Long userId, LocalDate measureDate);
+
+    /**
      * 사용자의 가장 최근 신체 기록 1건 조회
      */
     Optional<BodyRecord> findFirstByUserIdOrderByMeasureDateDesc(Long userId);

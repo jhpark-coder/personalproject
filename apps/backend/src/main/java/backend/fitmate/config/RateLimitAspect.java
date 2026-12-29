@@ -146,8 +146,12 @@ public class RateLimitAspect {
         if (attributes != null) {
             HttpServletRequest request = attributes.getRequest();
             String xForwardedFor = request.getHeader("X-Forwarded-For");
-            if (xForwardedFor != null && !xForwardedFor.isEmpty()) {
-                return xForwardedFor.split(",")[0].trim();
+            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+                String[] parts = xForwardedFor.split(",");
+                String rightmost = parts[parts.length - 1].trim();
+                if (!rightmost.isEmpty()) {
+                    return rightmost;
+                }
             }
             return request.getRemoteAddr();
         }

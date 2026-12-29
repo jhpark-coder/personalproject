@@ -28,9 +28,15 @@ export class SmsController {
   ) {
     this.jwtAuthService.requireAdmin(authorization, cookie);
     try {
-      const { to, message } = body;
+      const to = body?.to;
+      const message = body?.message;
 
-      if (!to || !message) {
+      if (
+        typeof to !== 'string' ||
+        !to.trim() ||
+        typeof message !== 'string' ||
+        !message.trim()
+      ) {
         throw new HttpException(
           '전화번호와 메시지가 필요합니다.',
           HttpStatus.BAD_REQUEST,
@@ -48,9 +54,12 @@ export class SmsController {
         );
       }
     } catch (error) {
+      if (error instanceof HttpException) {
+        throw error;
+      }
       throw new HttpException(
-        error.message || 'SMS 발송 중 오류가 발생했습니다.',
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        'SMS 발송 중 오류가 발생했습니다.',
+        HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }
@@ -157,11 +166,11 @@ export class SmsController {
    * OTP 인증 코드 요청
    */
   @Post('request-otp')
-  async requestOtp(@Body() body: { phone: string }) {
+  async requestOtp(@Body() body: { phone?: unknown }) {
     try {
-      const { phone } = body;
+      const phone = body?.phone;
 
-      if (!phone) {
+      if (typeof phone !== 'string' || !phone.trim()) {
         throw new HttpException(
           '전화번호가 필요합니다.',
           HttpStatus.BAD_REQUEST,
@@ -203,18 +212,24 @@ export class SmsController {
    * OTP 인증 코드 확인
    */
   @Post('verify-otp')
-  async verifyOtp(@Body() body: { phone: string; code: string }) {
+  async verifyOtp(@Body() body: { phone?: unknown; code?: unknown }) {
     try {
-      const { phone, code } = body;
+      const phone = body?.phone;
+      const code = body?.code;
 
-      if (!phone || !code) {
+      if (
+        typeof phone !== 'string' ||
+        !phone.trim() ||
+        (typeof code !== 'string' && typeof code !== 'number') ||
+        !String(code).trim()
+      ) {
         throw new HttpException(
           '전화번호와 인증 코드가 필요합니다.',
           HttpStatus.BAD_REQUEST,
         );
       }
 
-      const result = await this.smsService.verifyOtp(phone, code);
+      const result = await this.smsService.verifyOtp(phone, String(code));
 
       if (result.success) {
         return {

@@ -139,7 +139,8 @@ public class UserService {
                 ? userRepository.findByEmail(resolvedEmail)
                 : Optional.empty();
             if (byEmail.isPresent()
-                    && (byEmail.get().getOauthProvider() == null || provider.equals(byEmail.get().getOauthProvider()))) {
+                    && ((byEmail.get().getOauthProvider() == null && byEmail.get().isEmailVerified())
+                        || provider.equals(byEmail.get().getOauthProvider()))) {
                 user = byEmail.get();
                 user.setOauthProvider(provider);
                 user.setOauthId(oauthId);

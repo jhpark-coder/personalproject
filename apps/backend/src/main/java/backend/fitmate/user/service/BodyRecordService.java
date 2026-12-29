@@ -65,7 +65,7 @@ public class BodyRecordService {
      */
     @Transactional(readOnly = true)
     public Optional<BodyRecord> getUserBodyRecordByDate(Long userId, LocalDate measureDate) {
-        return bodyRecordRepository.findByUserIdAndMeasureDate(userId, measureDate);
+        return bodyRecordRepository.findFirstByUserIdAndMeasureDateOrderByIdDesc(userId, measureDate);
     }
 
     /**

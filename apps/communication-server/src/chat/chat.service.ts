@@ -52,9 +52,11 @@ export class ChatService {
             { recipient: { $in: candidates } },
           ],
         })
-        .sort({ timestamp: 1 })
+        .sort({ timestamp: -1 })
         .limit(200)
         .exec();
+
+      history.reverse();
 
       this.logger.debug(`Chat history loaded: count=${history.length}`);
 
