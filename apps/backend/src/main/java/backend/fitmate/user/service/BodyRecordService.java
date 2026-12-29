@@ -75,11 +75,17 @@ public class BodyRecordService {
         BodyRecord existingRecord = bodyRecordRepository.findById(recordId)
             .orElseThrow(() -> new RuntimeException("신체 기록을 찾을 수 없습니다."));
 
-        // 체중이 업데이트된 경우 사용자 프로필의 체중도 업데이트
+        // 최신 날짜 기록을 수정하는 경우에만 사용자 프로필의 현재 체중 업데이트
         if (updatedRecord.getWeight() != null && !updatedRecord.getWeight().equals(existingRecord.getWeight())) {
             User user = existingRecord.getUser();
-            user.setWeight(String.valueOf(updatedRecord.getWeight()));
-            userService.save(user);
+            Optional<BodyRecord> latest = bodyRecordRepository.findFirstByUserIdOrderByMeasureDateDesc(user.getId());
+            boolean isLatest = latest.isEmpty()
+                || existingRecord.getMeasureDate() == null
+                || !existingRecord.getMeasureDate().isBefore(latest.get().getMeasureDate());
+            if (isLatest) {
+                user.setWeight(String.valueOf(updatedRecord.getWeight()));
+                userService.save(user);
+            }
         }
 
         // 업데이트할 필드들 설정

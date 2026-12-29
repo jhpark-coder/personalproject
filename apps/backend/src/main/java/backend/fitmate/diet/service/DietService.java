@@ -177,17 +177,36 @@ public class DietService {
             ? request.servingGrams()
             : (request.servingMultiplier() != null ? null : existing.getServingGrams());
 
+        Long mergedFoodId = request.foodItemId() != null ? request.foodItemId() : existingFoodId;
+        double existingMult = (existing.getServingMultiplier() != null && existing.getServingMultiplier() > 0)
+            ? existing.getServingMultiplier()
+            : 1.0;
+        boolean isCustom = mergedFoodId == null;
+
+        Integer fallbackCalories = isCustom && existing.getCalories() != null
+            ? (int) Math.round(existing.getCalories() / existingMult)
+            : existing.getCalories();
+        Double fallbackProtein = isCustom && existing.getProtein() != null
+            ? existing.getProtein() / existingMult
+            : existing.getProtein();
+        Double fallbackCarbs = isCustom && existing.getCarbs() != null
+            ? existing.getCarbs() / existingMult
+            : existing.getCarbs();
+        Double fallbackFat = isCustom && existing.getFat() != null
+            ? existing.getFat() / existingMult
+            : existing.getFat();
+
         return new DietEntryRequest(
-            request.foodItemId() != null ? request.foodItemId() : existingFoodId,
+            mergedFoodId,
             firstText(request.foodName(), existing.getFoodName()),
             request.mealType() != null ? request.mealType() : existing.getMealType(),
             request.eatenAt() != null ? request.eatenAt() : existing.getEatenAt(),
             request.servingMultiplier() != null ? request.servingMultiplier() : existing.getServingMultiplier(),
             mergedServingGrams,
-            request.calories() != null ? request.calories() : existing.getCalories(),
-            request.protein() != null ? request.protein() : existing.getProtein(),
-            request.carbs() != null ? request.carbs() : existing.getCarbs(),
-            request.fat() != null ? request.fat() : existing.getFat(),
+            request.calories() != null ? request.calories() : fallbackCalories,
+            request.protein() != null ? request.protein() : fallbackProtein,
+            request.carbs() != null ? request.carbs() : fallbackCarbs,
+            request.fat() != null ? request.fat() : fallbackFat,
             request.memo() != null ? request.memo() : existing.getMemo()
         );
     }

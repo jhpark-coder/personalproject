@@ -76,7 +76,6 @@ public class UserService {
         return userRepository.save(user);
     }
 
-    @CacheEvict(value = "user", key = "#email")
     public void verifyEmail(String email) {
         Optional<User> userOpt = userRepository.findByEmail(email);
         if (userOpt.isPresent()) {
@@ -90,7 +89,6 @@ public class UserService {
         return userRepository.findByEmail(email);
     }
 
-    @Cacheable(value = "user", key = "#id")
     public Optional<User> findById(Long id) {
         return userRepository.findById(id);
     }
@@ -114,7 +112,6 @@ public class UserService {
         }
     }
 
-    @Cacheable(value = "user", key = "'verified:' + #email")
     public Optional<User> findByEmailAndVerified(String email) {
         return userRepository.findByEmailAndEmailVerifiedTrue(email);
     }

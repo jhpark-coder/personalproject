@@ -3,6 +3,8 @@ package backend.fitmate.user.entity;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
@@ -57,6 +59,7 @@ public class WorkoutRecord {
     private Integer intensity; // 운동 강도 (1-10)
     
     @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.VARCHAR)
     @Column(nullable = false)
     private WorkoutDifficulty difficulty; // 사용자가 느낀 난이도
     

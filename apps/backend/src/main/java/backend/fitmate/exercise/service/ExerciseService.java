@@ -957,9 +957,9 @@ public class ExerciseService {
         result.put("description", exercise.getDescription());
         result.put("category", exercise.getCategory());
         result.put("muscleGroup", exercise.getMuscleGroup());
-        result.put("equipment", exercise.getEquipment());
-        result.put("muscles", exercise.getMuscles());
-        result.put("musclesSecondary", exercise.getMusclesSecondary());
+        result.put("equipment", exercise.getEquipment() != null ? new ArrayList<>(exercise.getEquipment()) : List.of());
+        result.put("muscles", exercise.getMuscles() != null ? new ArrayList<>(exercise.getMuscles()) : List.of());
+        result.put("musclesSecondary", exercise.getMusclesSecondary() != null ? new ArrayList<>(exercise.getMusclesSecondary()) : List.of());
         result.put("mets", exercise.getMets());
         result.put("intensity", exercise.getIntensity());
         result.put("instructionsKo", instructionsKo);

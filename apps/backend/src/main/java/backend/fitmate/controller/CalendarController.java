@@ -227,14 +227,21 @@ public class CalendarController {
         }
 
         try {
-            String summary = (String) eventData.get("summary");
-            String description = (String) eventData.get("description");
-            String location = (String) eventData.get("location");
-            String startDateTimeStr = (String) eventData.get("startDateTime");
-            String endDateTimeStr = (String) eventData.get("endDateTime");
+            String summary = eventData.get("summary") != null ? String.valueOf(eventData.get("summary")).trim() : null;
+            String description = eventData.get("description") != null ? String.valueOf(eventData.get("description")) : "";
+            String location = eventData.get("location") != null ? String.valueOf(eventData.get("location")) : "";
+            String startDateTimeStr = eventData.get("startDateTime") != null ? String.valueOf(eventData.get("startDateTime")).trim() : null;
+            String endDateTimeStr = eventData.get("endDateTime") != null ? String.valueOf(eventData.get("endDateTime")).trim() : null;
+
+            if (summary == null || summary.isEmpty() || startDateTimeStr == null || startDateTimeStr.isEmpty()
+                    || endDateTimeStr == null || endDateTimeStr.isEmpty()) {
+                return ResponseEntity.badRequest().body(Map.of("error", "summary, startDateTime, and endDateTime are required."));
+            }
 
             @SuppressWarnings("unchecked")
-            List<String> attendeeEmails = (List<String>) eventData.get("attendeeEmails");
+            List<String> attendeeEmails = eventData.get("attendeeEmails") instanceof List<?>
+                    ? (List<String>) eventData.get("attendeeEmails")
+                    : null;
 
             DateTime startDateTime = new DateTime(startDateTimeStr);
             DateTime endDateTime = new DateTime(endDateTimeStr);
@@ -242,11 +249,56 @@ public class CalendarController {
             Event createdEvent = calendarService.createEvent(summary, description, location,
                     startDateTime, endDateTime, attendeeEmails);
 
-            return ResponseEntity.ok(createdEvent);
+            Map<String, Object> formatted = new HashMap<>();
+            formatted.put("id", createdEvent.getId());
+            formatted.put("title", createdEvent.getSummary() != null ? createdEvent.getSummary() : summary);
+            formatted.put("description", createdEvent.getDescription() != null ? createdEvent.getDescription() : description);
+            formatted.put("location", createdEvent.getLocation() != null ? createdEvent.getLocation() : location);
+            formatted.put("startDate", startDateTimeStr);
+            formatted.put("endDate", endDateTimeStr);
+            formatted.put("isAllDay", false);
+            formatted.put("htmlLink", createdEvent.getHtmlLink() != null ? createdEvent.getHtmlLink() : "");
+            formatted.put("type", "google");
+
+            return ResponseEntity.ok(formatted);
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid event date format."));
         } catch (IOException | GeneralSecurityException e) {
             log.warn("Calendar event create failed.", e);
             return ResponseEntity.internalServerError()
                     .body(Map.of("error", "Failed to create event."));
+        }
+    }
+
+    @DeleteMapping("/disconnect")
+    public ResponseEntity<?> disconnectCalendar() {
+        if (!isAuthenticated()) {
+            return ResponseEntity.status(401).body(Map.of("success", false, "message", "Authentication required."));
+        }
+
+        try {
+            Long userId = getUserIdFromAuthentication(SecurityContextHolder.getContext().getAuthentication());
+            User user = userService.findById(userId).orElse(null);
+            if (user == null) {
+                return ResponseEntity.status(404).body(Map.of("success", false, "message", "User not found."));
+            }
+
+            String googleOAuthId = user.getGoogleOAuthId();
+            if (googleOAuthId != null && !googleOAuthId.isBlank()) {
+                redisTemplate.delete("google_token:" + googleOAuthId);
+            }
+
+            user.setGoogleOAuthId(null);
+            user.setGoogleEmail(null);
+            user.setGoogleName(null);
+            user.setGooglePicture(null);
+            userService.save(user);
+
+            return ResponseEntity.ok(Map.of("success", true, "message", "Google Calendar disconnected."));
+        } catch (Exception e) {
+            log.warn("Calendar disconnect failed.", e);
+            return ResponseEntity.internalServerError()
+                    .body(Map.of("success", false, "message", "Failed to disconnect Google Calendar."));
         }
     }
 
