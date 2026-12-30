@@ -3,13 +3,16 @@ import { useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   CalendarDays,
+  Camera,
   Dumbbell,
   Flame,
   MoreHorizontal,
+  Scale,
   Settings,
   Sparkles,
   Timer,
   TrendingUp,
+  Utensils,
   X,
 } from 'lucide-react';
 import ChatButton from './ChatButton';
@@ -152,6 +155,43 @@ const Dashboard: React.FC = () => {
               <CardContent className="p-4 text-sm font-semibold text-red-700">{error}</CardContent>
             </Card>
           )}
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            {[
+              { label: 'AI 모션 코치', desc: '실시간 자세 교정 · 자동 카운트', to: '/motion', icon: Camera, tone: 'blue' },
+              { label: '식단 기록', desc: '칼로리 · 탄단지 목표 관리', to: '/diet', icon: Utensils, tone: 'emerald' },
+              { label: '신체 기록', desc: '체중 · 근육량 · 체지방 변화', to: '/body-records/new', icon: Scale, tone: 'orange' },
+            ].map((action) => {
+              const Icon = action.icon;
+              return (
+                <button
+                  key={action.to}
+                  type="button"
+                  onClick={() => navigate(action.to)}
+                  className="group flex items-center justify-between gap-3 rounded-xl border border-slate-200/90 bg-white p-3.5 text-left shadow-sm transition-all hover:-translate-y-0.5 hover:border-primary/40 hover:shadow"
+                >
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div
+                      className={cn(
+                        'flex size-10 shrink-0 items-center justify-center rounded-lg',
+                        action.tone === 'blue' && 'bg-blue-50 text-blue-700',
+                        action.tone === 'emerald' && 'bg-emerald-50 text-emerald-700',
+                        action.tone === 'orange' && 'bg-orange-50 text-orange-700',
+                      )}
+                      aria-hidden="true"
+                    >
+                      <Icon size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-bold text-slate-950">{action.label}</p>
+                      <p className="truncate text-xs text-muted-foreground">{action.desc}</p>
+                    </div>
+                  </div>
+                  <ArrowRight className="size-4 shrink-0 text-slate-400 transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+                </button>
+              );
+            })}
+          </div>
 
           <div className="grid gap-3 sm:grid-cols-3">
             {[

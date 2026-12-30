@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { ArrowLeft, BarChart3, CalendarDays, Dumbbell, LogOut, Mail, Phone, Ruler, Scale, Trophy, UserRound, Users } from 'lucide-react';
+import { ArrowLeft, BarChart3, CalendarDays, Dumbbell, Flame, LogOut, Mail, Phone, Ruler, Scale, Trophy, UserRound, Users } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useUser } from '../../context/UserContext';
 import { useUserSessionStore } from '../../app/providers/userSessionStore';
@@ -10,6 +10,7 @@ import { API_ENDPOINTS } from '../../config/api';
 import { authFetch } from '../../shared/lib/http';
 import { clearAuthSession } from '../../shared/lib/storage';
 import { logger } from '../../shared/lib/logger';
+import { calculateBmr } from '../../utils/calorieCalculator';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -175,6 +176,21 @@ const Profile: React.FC = () => {
     { label: '생년월일', value: user.birthDate || '미입력', icon: CalendarDays },
   ];
 
+  const numericWeight = Number(user.weight);
+  const numericHeight = Number(user.height);
+  const numericAge = Number(user.age);
+  const hasBmrInputs = numericWeight > 0 && numericHeight > 0 && numericAge > 0;
+  const bmr = hasBmrInputs
+    ? Math.round(
+        calculateBmr({
+          weight: numericWeight,
+          height: numericHeight,
+          age: numericAge,
+          gender: user.gender?.toLowerCase() === 'female' ? 'female' : 'male',
+        }),
+      )
+    : 0;
+
   return (
     <Page>
       <PageHeader>
@@ -259,6 +275,57 @@ const Profile: React.FC = () => {
                   </div>
                 </div>
               ))}
+            </CardContent>
+          </Card>
+
+          <Card className="border-white/80 bg-white shadow-sm">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0">
+              <CardTitle className="flex items-center gap-2">
+                <Flame className="size-5 text-orange-500" />
+                기초대사량(BMR) · 일일 권장 칼로리
+              </CardTitle>
+              <Badge variant="secondary">Mifflin-St Jeor</Badge>
+            </CardHeader>
+            <CardContent>
+              {hasBmrInputs ? (
+                <div className="space-y-3">
+                  <div className="flex items-baseline justify-between rounded-lg bg-orange-50/70 p-4">
+                    <div>
+                      <div className="text-xs font-semibold text-orange-700">기초대사량 (BMR)</div>
+                      <div className="mt-1 text-2xl font-black text-slate-950">
+                        {bmr.toLocaleString()} <span className="text-sm font-semibold text-slate-600">kcal/일</span>
+                      </div>
+                    </div>
+                    <div className="text-right text-xs text-muted-foreground">
+                      체중·키·나이·성별 기준
+                    </div>
+                  </div>
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    {[
+                      { label: '가벼운 활동', sub: '주 1~3회', factor: 1.375 },
+                      { label: '보통 활동', sub: '주 3~5회', factor: 1.55 },
+                      { label: '활발한 활동', sub: '주 6~7회', factor: 1.725 },
+                    ].map((tier) => (
+                      <div key={tier.label} className="rounded-lg border border-slate-100 bg-slate-50 p-3">
+                        <div className="text-xs font-semibold text-slate-700">{tier.label}</div>
+                        <div className="text-[11px] text-muted-foreground">{tier.sub}</div>
+                        <div className="mt-1.5 text-base font-bold text-slate-950">
+                          {Math.round(bmr * tier.factor).toLocaleString()} kcal
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-between gap-3 rounded-lg bg-slate-50 p-4 text-center sm:flex-row sm:text-left">
+                  <p className="text-sm text-muted-foreground">
+                    키, 체중, 나이 정보를 입력하면 개인 기초대사량(BMR)과 일일 권장 칼로리를 계산해 드립니다.
+                  </p>
+                  <Button type="button" variant="outline" size="sm" onClick={() => navigate('/onboarding/basic-info')}>
+                    신체 정보 입력
+                  </Button>
+                </div>
+              )}
             </CardContent>
           </Card>
 

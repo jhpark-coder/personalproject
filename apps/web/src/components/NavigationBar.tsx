@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Bell, CalendarDays, Dumbbell, Home, MessageCircle, ShieldCheck, UserCircle, Utensils } from 'lucide-react';
+import { Bell, CalendarDays, Camera, Dumbbell, Home, MessageCircle, ShieldCheck, UserCircle, Utensils } from 'lucide-react';
 import { useUser } from '../context/UserContext';
 import { API_ENDPOINTS } from '../config/api';
 import { authFetch } from '../shared/lib/http';
@@ -39,6 +39,12 @@ const NavigationBar: React.FC<NavigationBarProps> = ({ className = '' }) => {
   const desktopNavItems: NavItem[] = [
     ...navItems,
     {
+      to: '/motion',
+      label: 'AI 모션 코치',
+      icon: Camera,
+      activePaths: ['/motion', '/pose-detector'],
+    },
+    {
       to: chatPath,
       label: isAdmin ? '상담 관리' : '상담',
       icon: isAdmin ? ShieldCheck : MessageCircle,
@@ -65,7 +71,7 @@ const NavigationBar: React.FC<NavigationBarProps> = ({ className = '' }) => {
     fetchUnreadCount();
     const interval = setInterval(fetchUnreadCount, 30000);
     return () => clearInterval(interval);
-  }, [user?.id]);
+  }, [user?.id, location.pathname]);
 
   const renderNavItems = (layout: 'mobile' | 'desktop') => {
     const items = layout === 'desktop' ? desktopNavItems : navItems;
