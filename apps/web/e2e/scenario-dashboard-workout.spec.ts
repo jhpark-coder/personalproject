@@ -58,6 +58,9 @@ test.describe('시나리오 1: 대시보드 · 운동 정보 검색 및 필터 �
     await expect(page.getByText('1.8k kcal')).toBeVisible();
     await expect(page.getByText('이번 주 4회 운동 달성')).toBeVisible();
     await expect(page.getByText('하체 근력 보강 추천')).toBeVisible();
+    await expect(page.getByRole('button', { name: /AI 모션 코치/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /식단 기록/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /신체 기록/ })).toBeVisible();
   });
 
   test('운동 정보 페이지에서 키워드 검색으로 스쿼트를 조회한다', async ({ page }) => {

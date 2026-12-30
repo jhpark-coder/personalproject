@@ -63,6 +63,10 @@ test.describe('시나리오 4: 마이페이지 · 로그아웃 세션 초기화 
 
     await expect(page.getByRole('heading', { name: '내 프로필' })).toBeVisible();
     await expect(page.getByText('FitMate Member')).toBeVisible();
+    await expect(page.getByText('기초대사량(BMR) · 일일 권장 칼로리')).toBeVisible();
+    await expect(page.getByText('Mifflin-St Jeor')).toBeVisible();
+    await expect(page.getByText('1,654')).toBeVisible();
+    await expect(page.getByText('2,564 kcal')).toBeVisible();
     await expect(page.getByText('벤치프레스')).toBeVisible();
 
     await page.getByRole('button', { name: /로그아웃/ }).click();
